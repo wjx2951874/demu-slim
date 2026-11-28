@@ -154,6 +154,10 @@ class SlimViewModel(private val context: Context) {
     companion object {
         private const val UPDATE_API = "https://api.github.com/repos/wjx2951874/demu-slim/releases/latest"
         const val COOLAPK_USER = "翰德姆"
+        const val GREEN = 0xFF5FD68A.toInt()
+        const val RED = 0xFFFF6B6B.toInt()
+        const val AMBER = 0xFFFFC94D.toInt()
+        const val BLUE = 0xFF60A5FA.toInt()
     }
 
     val deviceModel: String = DeviceInfo.marketingModel()
@@ -311,10 +315,4 @@ class SlimViewModel(private val context: Context) {
         }
     }
 
-    companion object {
-        const val GREEN = 0xFF5FD68A.toInt()
-        const val RED = 0xFFFF6B6B.toInt()
-        const val AMBER = 0xFFFFC94D.toInt()
-        const val BLUE = 0xFF60A5FA.toInt()
-    }
 }
