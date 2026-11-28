@@ -3,7 +3,7 @@
 -keep interface top.yukonga.miuix.kmp.** { *; }
 
 # 自己的代码（体积很小，保下来避免任何反射问题）
--keep class com.demu.slim.** { *; }
+-keep class com.handemu.slim.** { *; }
 
 # Compose 运行时
 -keepclassmembers class * {

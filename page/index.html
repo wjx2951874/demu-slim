@@ -2,104 +2,148 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>云相册瘦身 · 下载</title>
-<meta name="description" content="把小米云相册里已经被云端同步的视频从本地移走，只保留索引；照片不动。省下几十 G 空间。">
+<meta name="viewport" content="viewport-fit=cover,width=device-width,initial-scale=1">
+<title>云相册瘦身</title>
+<meta name="theme-color" content="#eef3ff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0b0d11" media="(prefers-color-scheme:dark)">
+<meta name="description" content="把已经同步到云端的相册视频从本地移走，只保留索引，省下几十 G。">
 <style>
   :root{
-    --bg:#f6f7f9; --card:#ffffff; --fg:#16181d; --sub:#6b7280; --line:rgba(0,0,0,.08);
-    --accent:#2f6bff; --ok:#2e9e63;
+    --bg:#eef1f7;
+    --bg2:#dfe7f6;
+    --fg:#111318;
+    --sub:#6d7480;
+    --card:rgba(255,255,255,.72);
+    --line:rgba(17,19,24,.07);
+    --accent:#2f6bff;
+    --accent2:#6f9dff;
+    --shadow:0 10px 30px rgba(36,60,120,.10);
   }
   @media (prefers-color-scheme:dark){
-    :root{ --bg:#0d0f13; --card:#181b21; --fg:#eceef2; --sub:#9aa1ac; --line:rgba(255,255,255,.1);
-           --accent:#6f97ff; --ok:#5fd68a; }
+    :root{
+      --bg:#0b0d11; --bg2:#10151d; --fg:#eef0f4; --sub:#9aa2ae;
+      --card:rgba(255,255,255,.055);
+      --line:rgba(255,255,255,.09); --accent:#7aa2ff; --accent2:#a9c4ff;
+      --shadow:0 12px 40px rgba(0,0,0,.55);
+    }
   }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--fg);
-       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-       line-height:1.6;-webkit-font-smoothing:antialiased}
-  .wrap{max-width:640px;margin:0 auto;padding:48px 20px 64px}
-  .head{display:flex;gap:16px;align-items:center;margin-bottom:20px}
-  .icon{width:72px;height:72px;border-radius:20px;flex:0 0 auto;
-        background:linear-gradient(160deg,#7fb3ff,#2f6bff);position:relative;overflow:hidden}
-  .icon::after{content:"";position:absolute;inset:0;
-    background:radial-gradient(120% 70% at 30% 12%,rgba(255,255,255,.55),transparent 60%)}
-  .icon span{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);font-size:30px;color:#fff}
-  h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
-  .sub{color:var(--sub);font-size:14px;margin:0}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin:18px 0}
-  .btn{display:block;text-align:center;text-decoration:none;background:var(--accent);color:#fff;
-       padding:15px 18px;border-radius:16px;font-weight:600;font-size:16px}
-  .btn:active{opacity:.85}
-  .meta{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;margin-top:10px}
-  h2{font-size:15px;margin:0 0 12px;color:var(--sub);font-weight:600;letter-spacing:.02em}
-  ul{margin:0;padding-left:18px}
-  li{font-size:14.5px;margin:7px 0}
-  .warn{border-left:3px solid #ffb020;padding-left:14px;color:var(--sub);font-size:13.5px}
-  footer{color:var(--sub);font-size:13px;text-align:center;margin-top:36px}
-  footer a{color:var(--accent);text-decoration:none}
-  .tag{display:inline-block;font-size:12px;color:var(--ok);border:1px solid var(--ok);
-       border-radius:999px;padding:1px 9px;margin-left:8px;vertical-align:2px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(120% 60% at 50% -10%, var(--bg2), transparent 65%), var(--bg);
+    color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Segoe UI","Microsoft YaHei",sans-serif;
+    line-height:1.62;letter-spacing:-.005em;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .wrap{max-width:560px;margin:0 auto;padding:44px 22px 56px}
+
+  .hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:26px}
+  .icon{
+    width:104px;height:104px;border-radius:28px;
+    background:linear-gradient(165deg,#ffffff,#dbe7ff 55%,#b9d0ff);
+    box-shadow:0 14px 34px rgba(47,107,255,.22), inset 0 1px 0 rgba(255,255,255,.9);
+    display:grid;place-items:center;margin-bottom:18px;
+  }
+  .icon img{width:80px;height:80px;display:block}
+  h1{font-size:29px;line-height:1.2;margin:0 0 6px;font-weight:650;letter-spacing:-.02em}
+  .tagline{margin:0;color:var(--sub);font-size:14.5px}
+
+  .dl{
+    background:var(--card);border:1px solid var(--line);border-radius:26px;
+    padding:20px;box-shadow:var(--shadow);
+    backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+  }
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    height:54px;border-radius:18px;text-decoration:none;color:#fff;font-size:16.5px;font-weight:600;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    box-shadow:0 10px 24px rgba(47,107,255,.30);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:active{transform:scale(.975);box-shadow:0 6px 16px rgba(47,107,255,.26)}
+  .btn svg{width:18px;height:18px;opacity:.95}
+  .meta{display:flex;justify-content:center;gap:10px;margin-top:12px;color:var(--sub);font-size:12.5px}
+  .meta .dot{opacity:.4;font-style:normal}
+
+  .sec{
+    background:var(--card);border:1px solid var(--line);border-radius:24px;
+    padding:20px 22px;margin-top:16px;box-shadow:var(--shadow);
+    backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+  }
+  .sec h2{font-size:13px;letter-spacing:.06em;color:var(--sub);margin:0 0 14px;font-weight:600}
+  .row{display:flex;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+  .row:first-of-type{border-top:0;padding-top:2px}
+  .row .k{flex:0 0 auto;width:76px;font-size:14.5px;font-weight:600;color:var(--fg)}
+  .row .v{font-size:14px;color:var(--sub)}
+  .note{
+    margin-top:16px;padding:14px 16px;border-radius:18px;font-size:13.5px;color:var(--sub);
+    background:rgba(255,176,32,.10);border:1px solid rgba(255,176,32,.28);
+  }
+  ul{margin:0;padding-left:17px}
+  li{font-size:14px;margin:7px 0}
+  code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;
+    background:rgba(47,107,255,.10);padding:1px 6px;border-radius:6px;color:var(--accent);
+  }
+  footer{text-align:center;margin-top:34px;color:var(--sub);font-size:13px}
+  footer a{color:var(--accent);text-decoration:none;font-weight:600}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="head">
-    <div class="icon"><span>☁</span></div>
-    <div>
-      <h1>云相册瘦身</h1>
-      <p class="sub">本地只留索引，视频搬进暂存区<span id="tag"></span></p>
+  <div class="hero">
+    <div class="icon"><img src="./icon.png" alt=""></div>
+    <h1>云相册瘦身</h1>
+    <p class="tagline">本地只留索引，视频搬进暂存区</p>
+  </div>
+
+  <div class="dl">
+    <a class="btn" id="download" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M12 4v11"/><path d="M7.5 11.5 12 16l4.5-4.5"/><path d="M5 19h14"/>
+      </svg>
+      下载最新版
+    </a>
+    <div class="meta">
+      <span id="ver">读取版本中…</span><i class="dot">·</i><span id="size"></span><i class="dot">·</span><span>Android 12+ · 需 root</span>
     </div>
   </div>
 
-  <div class="card" id="dl">
-    <a class="btn" id="download" href="#">下载最新版</a>
-    <div class="meta"><span id="ver">正在读取版本…</span><span id="size"></span></div>
-  </div>
-
-  <div class="card">
+  <div class="sec">
     <h2>它做什么</h2>
-    <ul>
-      <li>把「已同步到云端」的相册视频从本地移走，只把数据库里的本地路径置空 —— 和官方「优化储存空间」完成后的状态一模一样。</li>
-      <li>相册里封面、时长、拍摄信息全都在，点开播放时自动从云端下载。</li>
-      <li>文件不删除，全部进 <code>/sdcard/DemuSlim/moved</code> 暂存区，随时可以一键还原。</li>
-      <li>默认只处理 3 天前的媒体，刚拍的、正在编辑的完全不碰。</li>
-      <li>只处理你勾选的类型：视频、照片各一个开关。</li>
-    </ul>
+    <div class="row"><div class="k">腾空间</div><div class="v">把已同步到云端的视频从本地移走，数据库只留索引，和官方「优化储存空间」跑完的状态一致。</div></div>
+    <div class="row"><div class="k">不用重下</div><div class="v">封面、时长、拍摄信息都还在，点开播放时自动从云端拉取。</div></div>
+    <div class="row"><div class="k">能反悔</div><div class="v">文件不删，全部进 <code>/sdcard/DemuSlim/moved</code>，随时一键还原。</div></div>
+    <div class="row"><div class="k">不误伤</div><div class="v">默认只处理 3 天前的媒体，刚拍的、正在编辑的完全不碰，视频和照片分开勾选。</div></div>
+    <div class="note">需要 root（KernelSU、Magisk、APatch 都行）。首次瘦身会先备份一份 <code>gallery-first.db</code>，出问题可以回滚。</div>
   </div>
 
-  <div class="card">
-    <h2>你需要知道的</h2>
-    <p class="warn">需要 root（KernelSU / Magisk / APatch 都行）。改的是相册数据库，没有 root 读不到。首次瘦身会先备份一份 <code>gallery-first.db</code>，出问题可回滚。</p>
-  </div>
-
-  <div class="card" id="logcard" hidden>
+  <div class="sec" id="logcard" hidden>
     <h2>更新内容</h2>
     <ul id="changelog"></ul>
   </div>
 
-  <footer>
-    作者 <a href="https://www.coolapk.com/u/4112338">酷安 @翰德姆</a> · 更新包托管在自己的 CDN，不走应用商店
-  </footer>
+  <footer>作者 <a href="https://www.coolapk.com/u/4112338">酷安 @翰德姆</a></footer>
 </div>
 
 <script>
 fetch('./update.json?t=' + Date.now(), {cache:'no-store'})
-  .then(r => r.json())
-  .then(j => {
-    const dir = location.pathname.replace(/[^/]*$/, '');
-    const apk = j.apk && j.apk.startsWith('http') ? j.apk : dir + j.apk;
+  .then(function (r) { return r.json() })
+  .then(function (j) {
+    var dir = location.pathname.replace(/[^/]*$/, '');
+    var apk = j.apk && j.apk.indexOf('http') === 0 ? j.apk : dir + j.apk;
     document.getElementById('download').href = apk;
-    document.getElementById('ver').textContent = 'v' + j.versionName;
-    document.getElementById('size').textContent = j.size ? (j.size/1048576).toFixed(1) + ' MB' : '';
-    document.getElementById('tag').innerHTML = '<span class="tag">v' + j.versionName + '</span>';
+    document.getElementById('ver').textContent = j.versionName ? ('v' + j.versionName) : '最新版';
+    document.getElementById('size').textContent = j.size ? (j.size / 1048576).toFixed(1) + ' MB' : '';
     if (Array.isArray(j.changelog) && j.changelog.length) {
       document.getElementById('logcard').hidden = false;
-      document.getElementById('changelog').innerHTML =
-        j.changelog.map(s => '<li>' + String(s).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</li>').join('');
+      var esc = function (s) { return String(s).replace(/[<>&]/g, function (c) { return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c] }) };
+      document.getElementById('changelog').innerHTML = j.changelog.map(function (s) { return '<li>' + esc(s) + '</li>' }).join('');
     }
   })
-  .catch(() => { document.getElementById('ver').textContent = '暂时读不到版本信息'; });
+  .catch(function () { document.getElementById('ver').textContent = '暂时读不到版本' });
 </script>
 </body>
 </html>

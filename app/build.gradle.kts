@@ -11,17 +11,17 @@ private val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.demu.slim"
+    namespace = "com.handemu.slim"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.demu.slim"
+        applicationId = "com.handemu.slim"
         minSdk = 31
         targetSdk = 37
-        versionCode = 25
-        versionName = "1.0.24"
+        versionCode = 26
+        versionName = "1.0.25"
     }
 
     signingConfigs {

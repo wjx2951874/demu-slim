@@ -1,4 +1,4 @@
-package com.demu.slim.ui
+package com.handemu.slim.ui
 
 import android.content.Context
 import android.content.pm.PackageManager
@@ -6,10 +6,10 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.demu.slim.core.DeviceInfo
-import com.demu.slim.core.GalleryOps
-import com.demu.slim.core.RootShell
-import com.demu.slim.core.UpdateChecker
+import com.handemu.slim.core.DeviceInfo
+import com.handemu.slim.core.GalleryOps
+import com.handemu.slim.core.RootShell
+import com.handemu.slim.core.UpdateChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

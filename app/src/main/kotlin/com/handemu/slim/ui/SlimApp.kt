@@ -1,4 +1,4 @@
-package com.demu.slim.ui
+package com.handemu.slim.ui
 
 import android.app.Activity
 import androidx.compose.foundation.background
@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
-import com.demu.slim.core.GalleryOps
+import com.handemu.slim.core.GalleryOps
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -152,6 +152,9 @@ fun SlimApp(vm: SlimViewModel) {
                             deviceModel = vm.deviceModel,
                             androidVersion = vm.androidVersion,
                             galleryVersion = vm.galleryVersion,
+                            version = vm.versionName,
+                            checking = vm.updateChecking,
+                            onCheckUpdate = { vm.checkUpdate(scope, manual = true) },
                         )
                     }
                     item(key = "scope") {
@@ -237,12 +240,6 @@ fun SlimApp(vm: SlimViewModel) {
                     }
                     item(key = "about") {
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            ArrowPreference(
-                                title = "版本",
-                                summary = if (vm.updateChecking) "正在检查…"
-                                else "${vm.versionName} · 点这里检查更新",
-                                onClick = { vm.checkUpdate(scope, manual = true) },
-                            )
                             ArrowPreference(
                                 title = "作者",
                                 summary = "酷安 @${SlimViewModel.COOLAPK_USER}",
@@ -490,7 +487,7 @@ private fun openMedia(context: android.content.Context, row: GalleryOps.MediaRow
             onError("文件已不存在：${row.path.substringAfterLast('/')}")
             return
         }
-        val uri = FileProvider.getUriForFile(context, "com.demu.slim.fileprovider", file)
+        val uri = FileProvider.getUriForFile(context, "com.handemu.slim.fileprovider", file)
         val base = android.content.Intent(android.content.Intent.ACTION_VIEW)
             .setDataAndType(uri, mime)
             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -576,6 +573,9 @@ private fun InfoCard(
     deviceModel: String,
     androidVersion: String,
     galleryVersion: String,
+    version: String,
+    checking: Boolean,
+    onCheckUpdate: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
         SelectionContainer {
@@ -586,6 +586,21 @@ private fun InfoCard(
                 InfoItem(title = "设备", value = deviceModel)
                 InfoItem(title = "系统", value = androidVersion)
                 InfoItem(title = "相册版本", value = galleryVersion)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onCheckUpdate() },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        InfoItem(title = "本应用", value = version)
+                    }
+                    Text(
+                        text = if (checking) "检查中…" else "检查更新",
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    )
+                }
             }
         }
     }

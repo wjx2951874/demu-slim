@@ -1,4 +1,4 @@
-package com.demu.slim.core
+package com.handemu.slim.core
 
 import android.content.Context
 import android.content.Intent
