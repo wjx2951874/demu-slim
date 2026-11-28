@@ -152,9 +152,6 @@ fun SlimApp(vm: SlimViewModel) {
                             deviceModel = vm.deviceModel,
                             androidVersion = vm.androidVersion,
                             galleryVersion = vm.galleryVersion,
-                            version = vm.versionName,
-                            checking = vm.updateChecking,
-                            onCheckUpdate = { vm.checkUpdate(scope, manual = true) },
                         )
                     }
                     item(key = "scope") {
@@ -245,9 +242,31 @@ fun SlimApp(vm: SlimViewModel) {
                                 summary = "酷安 @${SlimViewModel.COOLAPK_USER}",
                                 onClick = { openCoolapk(context) },
                             )
+                            ArrowPreference(
+                                title = "版本",
+                                summary = if (vm.updateChecking) "正在检查…"
+                                else "${vm.versionName} · 点这里检查更新",
+                                onClick = { vm.checkUpdate(scope, manual = true) },
+                            )
                         }
                     }
                 }
+            }
+        }
+
+        if (vm.updateNotice.isNotBlank()) {
+            OverlayDialog(
+                show = true,
+                title = "检查更新",
+                summary = vm.updateNotice,
+                onDismissRequest = { vm.clearUpdateNotice() },
+            ) {
+                TextButton(
+                    text = "知道了",
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = { vm.clearUpdateNotice() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 
@@ -553,8 +572,8 @@ private data class StatusVisual(
 @Composable
 private fun RootReadyCard(): StatusVisual = StatusVisual(
     background = if (isSystemInDarkTheme()) Color(0xFF1A3825) else Color(0xFFDFFAE4),
-    title = "Root 已就绪",
-    summary = "已拿到 uid=0，可以读写相册数据库",
+    title = "已获得 Root 权限",
+    summary = "可以读写相册数据库了",
     icon = Icons.Rounded.CheckCircleOutline,
     tint = Color(0xFF36D167),
 )
@@ -562,8 +581,8 @@ private fun RootReadyCard(): StatusVisual = StatusVisual(
 @Composable
 private fun RootMissingCard(): StatusVisual = StatusVisual(
     background = if (isSystemInDarkTheme()) Color(0xFF3E2F1B) else Color(0xFFFFF0DB),
-    title = "还没有 Root 权限",
-    summary = "点这里再申请一次。没有 Root 读不到相册数据库，下面会是空的",
+    title = "未获得 Root 权限",
+    summary = "请到 KernelSU / Magisk 管理器里给「云相册瘦身」打开 Root，再回来点这里重新检测",
     icon = Icons.Rounded.RemoveCircleOutline,
     tint = Color(0xFFF5A623),
 )
@@ -573,9 +592,6 @@ private fun InfoCard(
     deviceModel: String,
     androidVersion: String,
     galleryVersion: String,
-    version: String,
-    checking: Boolean,
-    onCheckUpdate: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
         SelectionContainer {
@@ -586,21 +602,6 @@ private fun InfoCard(
                 InfoItem(title = "设备", value = deviceModel)
                 InfoItem(title = "系统", value = androidVersion)
                 InfoItem(title = "相册版本", value = galleryVersion)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onCheckUpdate() },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        InfoItem(title = "本应用", value = version)
-                    }
-                    Text(
-                        text = if (checking) "检查中…" else "检查更新",
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                    )
-                }
             }
         }
     }

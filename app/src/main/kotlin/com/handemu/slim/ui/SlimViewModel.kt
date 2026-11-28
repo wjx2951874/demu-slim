@@ -101,6 +101,9 @@ class SlimViewModel(private val context: Context) {
         private set
     var updateError by mutableStateOf("")
         private set
+    /** 手动检查的结果提示：已是最新 / 连不上，用弹窗给出反馈。 */
+    var updateNotice by mutableStateOf("")
+        private set
 
     private var updateInfo: UpdateChecker.Info? = null
 
@@ -123,10 +126,19 @@ class SlimViewModel(private val context: Context) {
                 log("· 发现新版本 ${info.versionName}（${mb(info.size)}）", GREEN)
             } else if (manual) {
                 val reachable = withContext(Dispatchers.IO) { UpdateChecker.ping(context) }
-                if (reachable) log("· 已是最新版本（$versionName）", GREEN)
-                else log("· 检查更新失败：连不上 dl.handemu.com", AMBER)
+                if (reachable) {
+                    updateNotice = "当前已是最新版本（$versionName）"
+                    log("· 已是最新版本（$versionName）", GREEN)
+                } else {
+                    updateNotice = "检查更新失败：连不上更新服务器，稍后再试"
+                    log("· 检查更新失败：连不上更新服务器", AMBER)
+                }
             }
         }
+    }
+
+    fun clearUpdateNotice() {
+        updateNotice = ""
     }
 
     fun dismissUpdate() {
@@ -228,9 +240,9 @@ class SlimViewModel(private val context: Context) {
             rootReady = ok
             galleryVersion = withContext(Dispatchers.IO) { resolveGalleryVersion() }
             if (ok) {
-                log("root 已就绪 (uid=0)", GREEN)
+                log("已获得 root 权限", GREEN)
             } else {
-                log("root 获取失败：${RootShell.lastError}", RED)
+                log("未获得 root 权限", RED)
             }
         }
     }
