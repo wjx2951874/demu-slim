@@ -79,6 +79,83 @@ class SlimViewModel(private val context: Context) {
         log(if (days <= 0) "· 时间门槛改为：不限" else "· 时间门槛改为：${days} 天前", BLUE)
     }
 
+    val versionName: String =
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "?"
+
+    var updateVersion by mutableStateOf("")
+        private set
+    var updateUrl by mutableStateOf("")
+        private set
+    var updateChecking by mutableStateOf(false)
+        private set
+    /** 手动检查过才会提示“已是最新” */
+    var updateChecked by mutableStateOf(false)
+        private set
+
+    val hasUpdate: Boolean get() = updateVersion.isNotBlank() && updateVersion != versionName
+
+    private fun newerThan(remote: String, local: String): Boolean {
+        val r = remote.trim().removePrefix("v").split('.').mapNotNull { it.toIntOrNull() }
+        val l = local.trim().removePrefix("v").split('.').mapNotNull { it.toIntOrNull() }
+        for (i in 0 until maxOf(r.size, l.size)) {
+            val rv = r.getOrElse(i) { 0 }
+            val lv = l.getOrElse(i) { 0 }
+            if (rv != lv) return rv > lv
+        }
+        return false
+    }
+
+    fun dismissUpdate() {
+        updateVersion = ""
+        updateUrl = ""
+    }
+
+    fun checkUpdate(scope: CoroutineScope, manual: Boolean = false) {
+        if (updateChecking) return
+        updateChecking = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val conn = java.net.URL(UPDATE_API).openConnection() as java.net.HttpURLConnection
+                    conn.setRequestProperty("Accept", "application/vnd.github+json")
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 8000
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val tag = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1).orEmpty()
+                    val apk = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.apk)\"").find(body)
+                        ?.groupValues?.get(1).orEmpty()
+                    val page = Regex("\"html_url\"\\s*:\\s*\"([^\"]+)\"").find(body)
+                        ?.groupValues?.get(1).orEmpty()
+                    Triple(tag, apk.ifBlank { page }, page)
+                }.getOrNull()
+            }
+            updateChecking = false
+            updateChecked = true
+            val tag = result?.first.orEmpty()
+            val url = result?.second.orEmpty()
+            if (tag.isBlank()) {
+                if (manual) log("· 检查更新失败：连不上 GitHub", AMBER)
+                return@launch
+            }
+            if (newerThan(tag, versionName)) {
+                updateVersion = tag.removePrefix("v")
+                updateUrl = url
+                log("· 发现新版本 ${updateVersion}，可在最下方下载", GREEN)
+            } else {
+                updateVersion = ""
+                updateUrl = ""
+                if (manual) log("· 已是最新版本（$versionName）", GREEN)
+            }
+        }
+    }
+
+    companion object {
+        private const val UPDATE_API = "https://api.github.com/repos/wjx2951874/demu-slim/releases/latest"
+        const val COOLAPK_USER = "翰德姆"
+    }
+
     val deviceModel: String = DeviceInfo.marketingModel()
     val androidVersion: String = DeviceInfo.osName()
     var galleryVersion by mutableStateOf("读取中…")

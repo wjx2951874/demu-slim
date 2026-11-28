@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,6 +37,15 @@ jobs:
 
       - name: Build signed release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          APK=app/build/outputs/apk/release/app-release.apk
+          gh release create "v$VERSION" "$APK" --title "v$VERSION" --notes "自动构建 v$VERSION" \
+            || gh release upload "v$VERSION" "$APK" --clobber
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
