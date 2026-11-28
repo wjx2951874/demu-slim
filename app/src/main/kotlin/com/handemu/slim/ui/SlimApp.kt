@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -148,7 +152,9 @@ fun SlimApp(vm: SlimViewModel) {
                 controller.isAppearanceLightNavigationBars = !dark
             }
         }
-        val scrollBehavior = MiuixScrollBehavior()
+        val topBarState = rememberTopAppBarState()
+        val scrollBehavior = MiuixScrollBehavior(topBarState)
+        LaunchedEffect(Unit) { topBarState.heightOffset = 0f }
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
         LaunchedEffect(Unit) { vm.refreshRoot(scope); vm.checkUpdate(scope) }
@@ -168,22 +174,21 @@ fun SlimApp(vm: SlimViewModel) {
                     scrollBehavior = scrollBehavior,
                 )
             },
+            contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
         ) { paddingValues ->
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .widthIn(max = 640.dp)
-                        .imePadding(),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = paddingValues.calculateTopPadding() + 8.dp,
-                        bottom = paddingValues.calculateBottomPadding() + 16.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .imePadding(),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = paddingValues.calculateTopPadding() + 8.dp,
+                    bottom = paddingValues.calculateBottomPadding() + 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                     item(key = "status") {
                         StatusCard(
                             rootReady = vm.rootReady,
@@ -769,7 +774,6 @@ private fun StatsCard(
                         )
                     }
                 }
-            }
         }
     }
 }
