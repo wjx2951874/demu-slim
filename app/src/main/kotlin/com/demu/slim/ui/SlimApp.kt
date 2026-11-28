@@ -168,9 +168,8 @@ fun SlimApp(vm: SlimViewModel) {
                             )
                         }
                     }
-                    item(key = "options") {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column {
+                    item(key = "actions") {
+                        Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(text = "操作", fontSize = 17.sp, fontWeight = FontWeight.Medium)
                                 Text(
