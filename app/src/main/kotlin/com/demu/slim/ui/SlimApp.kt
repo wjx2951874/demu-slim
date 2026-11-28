@@ -129,6 +129,17 @@ fun SlimApp(vm: SlimViewModel) {
                             galleryVersion = vm.galleryVersion,
                         )
                     }
+                    item(key = "age") {
+                        AgeCard(days = vm.minAgeDays, onPick = { vm.pickAgeDays(it) })
+                    }
+                    item(key = "options") {
+                        OptionsCard(
+                            includeVideos = vm.includeVideos,
+                            includePhotos = vm.includePhotos,
+                            onVideos = { vm.includeVideos = it },
+                            onPhotos = { vm.includePhotos = it },
+                        )
+                    }
                     item(key = "stats") {
                         StatsCard(
                             videoCount = vm.stats.videoLocalCount,
@@ -157,38 +168,9 @@ fun SlimApp(vm: SlimViewModel) {
                             )
                         }
                     }
-                    item(key = "age") {
-                        AgeCard(days = vm.minAgeDays, onPick = { vm.pickAgeDays(it) })
-                    }
                     item(key = "options") {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column {
-                                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
-                                    Text(text = "处理范围", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        text = "只有同时勾选的类型才会被处理",
-                                        fontSize = 13.sp,
-                                        modifier = Modifier.padding(top = 2.dp),
-                                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                    )
-                                }
-                                SwitchPreference(
-                                    checked = vm.includeVideos,
-                                    onCheckedChange = { vm.includeVideos = it },
-                                    title = "包含视频",
-                                    summary = "视频移走后，播放需要从云端重新下载",
-                                )
-                                SwitchPreference(
-                                    checked = vm.includePhotos,
-                                    onCheckedChange = { vm.includePhotos = it },
-                                    title = "包含照片",
-                                    summary = "照片多数已被官方优化过，一般不需要再处理",
-                                )
-                            }
-                        }
-                    }
-                    item(key = "actions") {
-                        Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(text = "操作", fontSize = 17.sp, fontWeight = FontWeight.Medium)
                                 Text(
@@ -617,6 +599,40 @@ private fun StatsCard(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun OptionsCard(
+    includeVideos: Boolean,
+    includePhotos: Boolean,
+    onVideos: (Boolean) -> Unit,
+    onPhotos: (Boolean) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+                Text(text = "处理范围", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    text = "只有勾选的类型才会被处理，没勾的完全不碰",
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
+            }
+            SwitchPreference(
+                checked = includeVideos,
+                onCheckedChange = onVideos,
+                title = "包含视频",
+                summary = "视频移走后，播放需要从云端重新下载",
+            )
+            SwitchPreference(
+                checked = includePhotos,
+                onCheckedChange = onPhotos,
+                title = "包含照片",
+                summary = "照片多数已被官方优化过，一般不需要再处理",
+            )
         }
     }
 }
