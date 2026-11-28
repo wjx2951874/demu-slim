@@ -41,7 +41,10 @@ object GalleryOps {
         val videoTotal: Int = 0,
         val videoLocalCount: Int = 0,
         val videoLocalBytes: Long = 0,
+        val videoSyncedCount: Int = 0,
         val videoSyncedBytes: Long = 0,
+        val photoSyncedCount: Int = 0,
+        val photoSyncedBytes: Long = 0,
         val photoLocalCount: Int = 0,
         val photoLocalBytes: Long = 0,
         val pendingFiles: Int = 0,
@@ -132,12 +135,25 @@ object GalleryOps {
                     long(d, "select count(*) from cloud where length(localFile)>0 and mimeType like 'image/%'").toInt()
                 val photoLocalBytes =
                     long(d, "select sum(size) from cloud where length(localFile)>0 and mimeType like 'image/%'")
+                val syncedCond = "length(localFile)>0 and length(serverId)>0"
+                val videoSyncedCount =
+                    long(d, "select count(*) from cloud where $syncedCond and mimeType like 'video/%'" +
+                        ageClause(minAgeDays)).toInt()
+                val photoSyncedCount =
+                    long(d, "select count(*) from cloud where $syncedCond and mimeType like 'image/%'" +
+                        ageClause(minAgeDays)).toInt()
+                val photoSyncedBytes =
+                    long(d, "select sum(size) from cloud where $syncedCond and mimeType like 'image/%'" +
+                        ageClause(minAgeDays))
                 Stats(
                     dbOk = true,
                     videoTotal = videoTotal,
                     videoLocalCount = videoLocalCount,
                     videoLocalBytes = videoLocalBytes,
+                    videoSyncedCount = videoSyncedCount,
                     videoSyncedBytes = videoSyncedBytes,
+                    photoSyncedCount = photoSyncedCount,
+                    photoSyncedBytes = photoSyncedBytes,
                     photoLocalCount = photoLocalCount,
                     photoLocalBytes = photoLocalBytes,
                     pendingFiles = pendingCount(),

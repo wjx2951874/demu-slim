@@ -30,7 +30,11 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +57,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
@@ -70,6 +75,9 @@ fun SlimApp(vm: SlimViewModel) {
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
         LaunchedEffect(Unit) { vm.refreshRoot(scope) }
+
+        // null / "slim" / "restore" / "purge"
+        var pending by remember { mutableStateOf<String?>(null) }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -100,6 +108,7 @@ fun SlimApp(vm: SlimViewModel) {
                             onClick = { vm.refreshRoot(scope) },
                         )
                     }
+                    item(key = "explain") { ExplainCard() }
                     item(key = "device") {
                         InfoCard(
                             deviceModel = vm.deviceModel,
@@ -111,9 +120,12 @@ fun SlimApp(vm: SlimViewModel) {
                         StatsCard(
                             videoCount = vm.stats.videoLocalCount,
                             videoBytes = vm.stats.videoLocalBytes,
+                            videoSyncedCount = vm.stats.videoSyncedCount,
                             videoSynced = vm.stats.videoSyncedBytes,
                             photoCount = vm.stats.photoLocalCount,
                             photoBytes = vm.stats.photoLocalBytes,
+                            photoSyncedCount = vm.stats.photoSyncedCount,
+                            photoSynced = vm.stats.photoSyncedBytes,
                             pendingCount = vm.stats.pendingFiles,
                             pendingBytes = vm.stats.pendingBytes,
                             dbOk = vm.stats.dbOk,
@@ -137,41 +149,62 @@ fun SlimApp(vm: SlimViewModel) {
                     }
                     item(key = "options") {
                         Card(modifier = Modifier.fillMaxWidth()) {
-                            SwitchPreference(
-                                checked = vm.includeVideos,
-                                onCheckedChange = { vm.includeVideos = it },
-                                title = "包含视频",
-                                summary = "从云端回读时按需下载，占网络流量",
-                            )
-                            SwitchPreference(
-                                checked = vm.includePhotos,
-                                onCheckedChange = { vm.includePhotos = it },
-                                title = "包含照片",
-                                summary = "照片被官方“优化”后本来就只留缩略图",
-                            )
+                            Column {
+                                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+                                    Text(text = "处理范围", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        text = "只有同时勾选的类型才会被处理",
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                    )
+                                }
+                                SwitchPreference(
+                                    checked = vm.includeVideos,
+                                    onCheckedChange = { vm.includeVideos = it },
+                                    title = "包含视频",
+                                    summary = "视频移走后，播放需要从云端重新下载",
+                                )
+                                SwitchPreference(
+                                    checked = vm.includePhotos,
+                                    onCheckedChange = { vm.includePhotos = it },
+                                    title = "包含照片",
+                                    summary = "照片多数已被官方优化过，一般不需要再处理",
+                                )
+                            }
                         }
                     }
                     item(key = "actions") {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            TextButton(
-                                text = if (vm.busy) "处理中…" else "一键瘦身",
-                                enabled = !vm.busy && vm.rootReady,
-                                colors = ButtonDefaults.textButtonColorsPrimary(),
-                                onClick = { vm.slim(scope) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            TextButton(
-                                text = "还原到动手前",
-                                enabled = !vm.busy && vm.rootReady,
-                                onClick = { vm.restore(scope) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            TextButton(
-                                text = "清空暂存区（确认云端正常后）",
-                                enabled = !vm.busy && vm.rootReady && vm.stats.pendingFiles > 0,
-                                onClick = { vm.purge(scope) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                        Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(text = "操作", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = "瘦身不会删除文件：先备份数据库，再把文件移到暂存区，" +
+                                        "最后把数据库里的本地路径置空（和官方优化后一样的状态）。",
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                TextButton(
+                                    text = if (vm.busy) "处理中…" else "一键瘦身",
+                                    enabled = !vm.busy && vm.rootReady,
+                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                    onClick = { pending = "slim" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                TextButton(
+                                    text = "还原（把文件放回原处）",
+                                    enabled = !vm.busy && vm.rootReady,
+                                    onClick = { pending = "restore" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                TextButton(
+                                    text = "清空暂存区（彻底删除）",
+                                    enabled = !vm.busy && vm.rootReady && vm.stats.pendingFiles > 0,
+                                    onClick = { pending = "purge" },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                     item(key = "log") {
@@ -184,9 +217,135 @@ fun SlimApp(vm: SlimViewModel) {
                 }
             }
         }
+
+        ConfirmDialog(
+            show = pending == "slim",
+            title = "开始瘦身？",
+            summary = "会按下面的范围处理，文件只会被移走，不会删除。",
+            confirmText = "开始",
+            onDismiss = { pending = null },
+            onConfirm = { vm.slim(scope) },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (vm.includeVideos) {
+                    DialogLine("视频", "${vm.stats.videoSyncedCount} 个 · ${format(vm.stats.videoSyncedBytes)}")
+                }
+                if (vm.includePhotos) {
+                    DialogLine("照片", "${vm.stats.photoSyncedCount} 个 · ${format(vm.stats.photoSyncedBytes)}")
+                }
+                DialogLine(
+                    "时间门槛",
+                    if (vm.minAgeDays <= 0) "不限" else "${vm.minAgeDays} 天前（更新的不动）",
+                )
+                DialogLine("暂存位置", "/sdcard/DemuSlim/moved")
+                Text(
+                    text = "处理期间会强制停止小米相册，处理完再打开就行。",
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 10.dp),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
+            }
+        }
+
+        ConfirmDialog(
+            show = pending == "restore",
+            title = "还原？",
+            summary = "把暂存区里的文件搬回原位置，并把数据库恢复到第一次处理前的备份。",
+            confirmText = "还原",
+            onDismiss = { pending = null },
+            onConfirm = { vm.restore(scope) },
+        ) {
+            DialogLine("待还原", "${vm.stats.pendingFiles} 个 · ${format(vm.stats.pendingBytes)}")
+        }
+
+        ConfirmDialog(
+            show = pending == "purge",
+            title = "清空暂存区？",
+            summary = "暂存区里的文件会被彻底删除，无法还原。请先确认这些文件在云端能正常下载。",
+            confirmText = "删除",
+            onDismiss = { pending = null },
+            onConfirm = { vm.purge(scope) },
+        ) {
+            DialogLine("将删除", "${vm.stats.pendingFiles} 个 · ${format(vm.stats.pendingBytes)}")
+        }
     }
 }
 
+/** miuix 原生弹窗，统一按钮排布 */
+@Composable
+private fun ConfirmDialog(
+    show: Boolean,
+    title: String,
+    summary: String,
+    confirmText: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    detail: @Composable () -> Unit = {},
+) {
+    OverlayDialog(
+        show = show,
+        title = title,
+        summary = summary,
+        onDismissRequest = onDismiss,
+    ) {
+        Column {
+            detail()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = confirmText,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = { onDismiss(); onConfirm() },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DialogLine(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f),
+            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+        )
+        Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun ExplainCard() {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(text = "做了什么", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            listOf(
+                "把云端已有备份的照片 / 视频从本地移走，数据库里只留云端索引",
+                "文件先搬到 /sdcard/DemuSlim/moved，不删除，随时能还原",
+                "比设定天数新的文件不处理，刚拍的照片视频不会被碰",
+                "官方“优化储存空间”只压照片，这里视频也一起管",
+            ).forEach {
+                Row {
+                    Text(text = "· ", fontSize = 13.sp)
+                    Text(
+                        text = it,
+                        fontSize = 13.sp,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** 直接指定一个能处理该类型的应用，避免弹“打开方式”选择框。 */
 private fun openMedia(context: android.content.Context, row: GalleryOps.MediaRow, onError: (String) -> Unit) {
@@ -267,7 +426,7 @@ private data class StatusVisual(
 private fun RootReadyCard(): StatusVisual = StatusVisual(
     background = if (isSystemInDarkTheme()) Color(0xFF1A3825) else Color(0xFFDFFAE4),
     title = "Root 已就绪",
-    summary = "可以读取并改写相册数据库",
+    summary = "已拿到 uid=0，可以读写相册数据库",
     icon = Icons.Rounded.CheckCircleOutline,
     tint = Color(0xFF36D167),
 )
@@ -275,8 +434,8 @@ private fun RootReadyCard(): StatusVisual = StatusVisual(
 @Composable
 private fun RootMissingCard(): StatusVisual = StatusVisual(
     background = if (isSystemInDarkTheme()) Color(0xFF3E2F1B) else Color(0xFFFFF0DB),
-    title = "需要 Root 权限",
-    summary = "点此重新申请；未授权时只能查看统计",
+    title = "还没有 Root 权限",
+    summary = "点这里再申请一次。没有 Root 读不到相册数据库，下面会是空的",
     icon = Icons.Rounded.RemoveCircleOutline,
     tint = Color(0xFFF5A623),
 )
@@ -323,9 +482,12 @@ private fun InfoItem(title: String, value: String) {
 private fun StatsCard(
     videoCount: Int,
     videoBytes: Long,
+    videoSyncedCount: Int,
     videoSynced: Long,
     photoCount: Int,
     photoBytes: Long,
+    photoSyncedCount: Int,
+    photoSynced: Long,
     pendingCount: Int,
     pendingBytes: Long,
     dbOk: Boolean,
@@ -335,38 +497,56 @@ private fun StatsCard(
     onViewPhotos: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             InfoItem(
-                title = "本地视频",
+                title = "本地视频（正在占空间）",
                 value = if (dbOk) "$videoCount 个 · ${format(videoBytes)}" else "—",
             )
             InfoItem(
-                title = "其中已同步",
-                value = if (dbOk) format(videoSynced) + " 可以瘦身" else "—",
+                title = "其中可瘦身",
+                value = if (dbOk) {
+                    if (videoSyncedCount > 0) "$videoSyncedCount 个 · ${format(videoSynced)}"
+                    else "0 个（都不符合条件）"
+                } else "—",
             )
             InfoItem(
-                title = "本地照片",
+                title = "本地照片（正在占空间）",
                 value = if (dbOk) "$photoCount 个 · ${format(photoBytes)}" else "—",
             )
             InfoItem(
-                title = "暂存区",
-                value = if (pendingCount > 0) "$pendingCount 个 · ${format(pendingBytes)}" else "空",
+                title = "其中可瘦身",
+                value = if (dbOk) {
+                    if (photoSyncedCount > 0) "$photoSyncedCount 个 · ${format(photoSynced)}"
+                    else "0 个（都不符合条件）"
+                } else "—",
+            )
+            InfoItem(
+                title = "暂存区（已移出的文件）",
+                value = when {
+                    pendingCount > 0 -> "$pendingCount 个 · ${format(pendingBytes)}"
+                    else -> "空"
+                },
+            )
+            Text(
+                text = "“可瘦身”= 云端已备份 + 早于时间门槛；两者缺一个都不会动。",
+                fontSize = 12.sp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
             )
             TextButton(
-                text = if (busy) "处理中…" else "重新体检",
+                text = if (busy) "处理中…" else "重新检查",
                 enabled = !busy,
                 onClick = onScan,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(
-                    text = "查看视频明细",
+                    text = "视频清单",
                     enabled = !busy,
                     onClick = onViewVideos,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
-                    text = "查看照片明细",
+                    text = "照片清单",
                     enabled = !busy,
                     onClick = onViewPhotos,
                     modifier = Modifier.weight(1f),
@@ -382,8 +562,10 @@ private fun AgeCard(days: Int, onPick: (Int) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(text = "只处理多久之前的", fontSize = 17.sp, fontWeight = FontWeight.Medium)
             Text(
-                text = if (days <= 0) "当前：不限，全部可瘦身的都会动" else "当前：${days} 天前的才动，比这新的就算点了也不碰",
-                fontSize = 14.sp,
+                text = if (days <= 0) "不限：所有已备份的照片和视频都会被处理"
+                else "${days} 天前的才会处理。${days} 天内拍的照片和视频，点了也不会动。",
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1, 3, 5, 7, 30).forEach { d ->
@@ -416,7 +598,11 @@ private fun DetailCard(
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(text = title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text(text = "点任意一行直接打开该文件", fontSize = 13.sp)
+            Text(
+                text = "点任意一行，直接用小米相册打开这个文件",
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -444,7 +630,7 @@ private fun DetailCard(
                                 Text(
                                     text = "${format(row.size)} · ${dateOf(row.dateTaken)} · ${when {
                                             row.eligible -> "可瘦身"
-                                            !row.synced -> "无云端，不动"
+                                            !row.synced -> "云端没备份，不动"
                                             else -> "太新，跳过"
                                         }}",
                                     fontSize = 11.sp,

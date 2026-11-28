@@ -20,8 +20,8 @@ android {
         applicationId = "com.demu.slim"
         minSdk = 31
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.0.13"
+        versionCode = 15
+        versionName = "1.0.14"
     }
 
     signingConfigs {
