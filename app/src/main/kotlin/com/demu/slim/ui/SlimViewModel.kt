@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.demu.slim.core.DeviceInfo
 import com.demu.slim.core.GalleryOps
 import com.demu.slim.core.RootShell
+import com.demu.slim.core.UpdateChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,74 +87,98 @@ class SlimViewModel(private val context: Context) {
 
     var updateVersion by mutableStateOf("")
         private set
-    var updateUrl by mutableStateOf("")
+    var updateCode by mutableStateOf(0)
+        private set
+    var updateChangelog by mutableStateOf<List<String>>(emptyList())
+        private set
+    var updateSizeText by mutableStateOf("")
         private set
     var updateChecking by mutableStateOf(false)
         private set
-    /** 手动检查过才会提示“已是最新” */
-    var updateChecked by mutableStateOf(false)
+    var updateDownloading by mutableStateOf(false)
+        private set
+    var updateProgress by mutableStateOf(-1)
+        private set
+    var updateError by mutableStateOf("")
         private set
 
-    val hasUpdate: Boolean get() = updateVersion.isNotBlank() && updateVersion != versionName
+    private var updateInfo: UpdateChecker.Info? = null
 
-    private fun newerThan(remote: String, local: String): Boolean {
-        val r = remote.trim().removePrefix("v").split('.').mapNotNull { it.toIntOrNull() }
-        val l = local.trim().removePrefix("v").split('.').mapNotNull { it.toIntOrNull() }
-        for (i in 0 until maxOf(r.size, l.size)) {
-            val rv = r.getOrElse(i) { 0 }
-            val lv = l.getOrElse(i) { 0 }
-            if (rv != lv) return rv > lv
+    val hasUpdate: Boolean get() = updateVersion.isNotBlank()
+
+    /** 拉清单：24 小时节流，手动检查时强制拉。 */
+    fun checkUpdate(scope: CoroutineScope, manual: Boolean = false) {
+        if (updateChecking) return
+        if (!UpdateChecker.shouldCheck(context, manual)) return
+        updateChecking = true
+        scope.launch {
+            val info = withContext(Dispatchers.IO) { UpdateChecker.check(context, manual) }
+            updateChecking = false
+            if (info != null) {
+                updateInfo = info
+                updateVersion = info.versionName
+                updateCode = info.versionCode
+                updateChangelog = info.changelog
+                updateSizeText = mb(info.size)
+                log("· 发现新版本 ${info.versionName}（${mb(info.size)}）", GREEN)
+            } else if (manual) {
+                val reachable = withContext(Dispatchers.IO) { UpdateChecker.ping(context) }
+                if (reachable) log("· 已是最新版本（$versionName）", GREEN)
+                else log("· 检查更新失败：连不上 dl.handemu.com", AMBER)
+            }
         }
-        return false
     }
 
     fun dismissUpdate() {
+        updateInfo = null
         updateVersion = ""
-        updateUrl = ""
+        updateChangelog = emptyList()
+        updateProgress = -1
+        updateError = ""
     }
 
-    fun checkUpdate(scope: CoroutineScope, manual: Boolean = false) {
-        if (updateChecking) return
-        updateChecking = true
+    fun skipUpdate() {
+        updateInfo?.let { UpdateChecker.skipVersion(context, it.versionCode) }
+        dismissUpdate()
+        log("· 已忽略这个版本", BLUE)
+    }
+
+    /** 下载并拉起安装器。 */
+    fun startUpdate(scope: CoroutineScope) {
+        val info = updateInfo ?: return
+        if (updateDownloading) return
+        if (!UpdateChecker.canInstall(context)) {
+            log("✗ 需要先允许「安装未知应用」", RED)
+            UpdateChecker.openInstallPermission(context)
+            return
+        }
+        updateDownloading = true
+        updateProgress = -1
+        updateError = ""
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val conn = java.net.URL(UPDATE_API).openConnection() as java.net.HttpURLConnection
-                    conn.setRequestProperty("Accept", "application/vnd.github+json")
-                    conn.connectTimeout = 8000
-                    conn.readTimeout = 8000
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    val tag = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1).orEmpty()
-                    val apk = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.apk)\"").find(body)
-                        ?.groupValues?.get(1).orEmpty()
-                    val page = Regex("\"html_url\"\\s*:\\s*\"([^\"]+)\"").find(body)
-                        ?.groupValues?.get(1).orEmpty()
-                    Triple(tag, apk.ifBlank { page }, page)
-                }.getOrNull()
-            }
-            updateChecking = false
-            updateChecked = true
-            val tag = result?.first.orEmpty()
-            val url = result?.second.orEmpty()
-            if (tag.isBlank()) {
-                if (manual) log("· 检查更新失败：连不上 GitHub", AMBER)
-                return@launch
-            }
-            if (newerThan(tag, versionName)) {
-                updateVersion = tag.removePrefix("v")
-                updateUrl = url
-                log("· 发现新版本 ${updateVersion}，可在最下方下载", GREEN)
-            } else {
-                updateVersion = ""
-                updateUrl = ""
-                if (manual) log("· 已是最新版本（$versionName）", GREEN)
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    UpdateChecker.download(context, info) { p ->
+                        updateProgress = p
+                    }
+                }
+                updateDownloading = false
+                updateProgress = -1
+                dismissUpdate()
+                UpdateChecker.install(context, file)
+                log("● 安装包已下载，接系统安装器", GREEN)
+            } catch (t: Throwable) {
+                updateDownloading = false
+                updateProgress = -1
+                updateError = t.message ?: "下载失败"
+                log("✗ ${updateError}", RED)
             }
         }
     }
 
     companion object {
-        private const val UPDATE_API = "https://api.github.com/repos/wjx2951874/demu-slim/releases/latest"
         const val COOLAPK_USER = "翰德姆"
+        const val COOLAPK_UID = "4112338"
         const val GREEN = 0xFF5FD68A.toInt()
         const val RED = 0xFFFF6B6B.toInt()
         const val AMBER = 0xFFFFC94D.toInt()

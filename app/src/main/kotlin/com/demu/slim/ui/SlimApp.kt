@@ -68,6 +68,7 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
@@ -136,16 +137,7 @@ fun SlimApp(vm: SlimViewModel) {
                         )
                     }
                     if (vm.introVisible) {
-                        if (vm.hasUpdate) {
-                        item(key = "update") {
-                            UpdateCard(
-                                version = vm.updateVersion,
-                                onDownload = { openUrl(context, vm.updateUrl) },
-                                onDismiss = { vm.dismissUpdate() },
-                            )
-                        }
-                    }
-                    item(key = "explain") { ExplainCard(onClose = { vm.hideIntro() }) }
+                        item(key = "explain") { ExplainCard(onClose = { vm.hideIntro() }) }
                     } else {
                         item(key = "explainToggle") {
                             TextButton(
@@ -244,17 +236,37 @@ fun SlimApp(vm: SlimViewModel) {
                         )
                     }
                     item(key = "about") {
-                        AboutCard(
-                            version = vm.versionName,
-                            checking = vm.updateChecking,
-                            onCheckUpdate = { vm.checkUpdate(scope, manual = true) },
-                            onOpenCoolapk = { openCoolapk(context) },
-                            onOpenGithub = { openUrl(context, GITHUB_URL) },
-                        )
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            ArrowPreference(
+                                title = "版本",
+                                summary = if (vm.updateChecking) "正在检查…"
+                                else "${vm.versionName} · 点这里检查更新",
+                                onClick = { vm.checkUpdate(scope, manual = true) },
+                            )
+                            ArrowPreference(
+                                title = "作者",
+                                summary = "酷安 @${SlimViewModel.COOLAPK_USER}",
+                                onClick = { openCoolapk(context) },
+                            )
+                        }
                     }
                 }
             }
         }
+
+        UpdateDialog(
+            version = vm.updateVersion,
+            currentVersion = vm.versionName,
+            sizeText = vm.updateSizeText,
+            changelog = vm.updateChangelog,
+            downloading = vm.updateDownloading,
+            progress = vm.updateProgress,
+            error = vm.updateError,
+            dark = dark,
+            onDismiss = { vm.dismissUpdate() },
+            onSkip = { vm.skipUpdate() },
+            onStart = { vm.startUpdate(scope) },
+        )
 
         ConfirmDialog(
             show = pending == "slim",
@@ -437,10 +449,6 @@ private fun StepLine(mark: String, text: String) {
     }
 }
 
-private const val GITHUB_URL = "https://github.com/wjx2951874/demu-slim"
-private const val COOLAPK_URL = "https://www.coolapk.com/"
-
-/** 打开链接；酷安优先唤起 App */
 private fun openUrl(context: android.content.Context, url: String) {
     if (url.isBlank()) return
     runCatching {
@@ -451,105 +459,22 @@ private fun openUrl(context: android.content.Context, url: String) {
     }
 }
 
+/** 酷安直跳个人主页（uid 4112338），装不上就退网页。 */
 private fun openCoolapk(context: android.content.Context) {
-    val pkgIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(COOLAPK_URL))
-        .setPackage("com.coolapk.market")
-        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-    val launched = runCatching { context.startActivity(pkgIntent); true }.getOrDefault(false)
-    if (!launched) openUrl(context, COOLAPK_URL)
-}
-
-@Composable
-private fun UpdateCard(
-    version: String,
-    onDownload: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.defaultColors(
-            color = if (isSystemInDarkTheme()) Color(0xFF1B2F3E) else Color(0xFFDCEBFB),
-        ),
-        insideMargin = PaddingValues(16.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(text = "发现新版本 $version", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = "已经发布 $version，点“去下载”打开下载页",
-                fontSize = 14.sp,
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    text = "以后再说",
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
+    val uid = SlimViewModel.COOLAPK_UID
+    val urls = listOf(
+        "coolapk://com.coolapk.market/user?uid=$uid",
+        "https://www.coolapk.com/u/$uid",
+    )
+    for (u in urls) {
+        if (runCatching {
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-                TextButton(
-                    text = "去下载",
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    onClick = onDownload,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AboutCard(
-    version: String,
-    checking: Boolean,
-    onCheckUpdate: () -> Unit,
-    onOpenCoolapk: () -> Unit,
-    onOpenGithub: () -> Unit,
-) {
-    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(text = "关于作者", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            InfoItem(title = "作者", value = "翰德姆（Demu）")
-            LinkRow(title = "酷安", value = "@翰德姆  ·  点击打开", onClick = onOpenCoolapk)
-            LinkRow(title = "GitHub", value = "wjx2951874", onClick = onOpenGithub)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = "版本", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        text = version,
-                        modifier = Modifier.padding(top = 2.dp),
-                        fontSize = 14.sp,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.68f),
-                    )
-                }
-                TextButton(
-                    text = if (checking) "检查中…" else "检查更新",
-                    enabled = !checking,
-                    onClick = onCheckUpdate,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LinkRow(title: String, value: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            Text(
-                text = value,
-                modifier = Modifier.padding(top = 2.dp),
-                fontSize = 14.sp,
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.68f),
-            )
-        }
-        Text(
-            text = "›",
-            fontSize = 20.sp,
-            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-        )
+                true
+            }.getOrDefault(false)
+        ) return
     }
 }
 
