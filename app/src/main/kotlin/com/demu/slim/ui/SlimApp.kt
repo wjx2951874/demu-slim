@@ -173,6 +173,8 @@ fun SlimApp(vm: SlimViewModel) {
                             photoBytes = vm.stats.photoLocalBytes,
                             photoSyncedCount = vm.stats.photoSyncedCount,
                             photoSynced = vm.stats.photoSyncedBytes,
+                            includeVideos = vm.includeVideos,
+                            includePhotos = vm.includePhotos,
                             pendingCount = vm.stats.pendingFiles,
                             pendingBytes = vm.stats.pendingBytes,
                             dbOk = vm.stats.dbOk,
@@ -564,6 +566,8 @@ private fun StatsCard(
     photoBytes: Long,
     photoSyncedCount: Int,
     photoSynced: Long,
+    includeVideos: Boolean,
+    includePhotos: Boolean,
     pendingCount: Int,
     pendingBytes: Long,
     dbOk: Boolean,
@@ -574,34 +578,42 @@ private fun StatsCard(
 ) {
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            InfoItem(
-                title = "本地视频（正在占空间）",
-                value = if (dbOk) "$videoCount 个 · ${format(videoBytes)}" else "—",
-            )
-            InfoItem(
-                title = "其中可瘦身",
-                value = if (dbOk) {
-                    if (videoSyncedCount > 0) "$videoSyncedCount 个 · ${format(videoSynced)}"
-                    else "0 个（都不符合条件）"
-                } else "—",
-            )
-            InfoItem(
-                title = "本地照片（正在占空间）",
-                value = if (dbOk) "$photoCount 个 · ${format(photoBytes)}" else "—",
-            )
-            InfoItem(
-                title = "其中可瘦身",
-                value = if (dbOk) {
-                    if (photoSyncedCount > 0) "$photoSyncedCount 个 · ${format(photoSynced)}"
-                    else "0 个（都不符合条件）"
-                } else "—",
-            )
+            if (includeVideos) {
+                InfoItem(
+                    title = "本地视频（正在占空间）",
+                    value = if (dbOk) "$videoCount 个 · ${format(videoBytes)}" else "—",
+                )
+                InfoItem(
+                    title = "其中可瘦身",
+                    value = if (dbOk) {
+                        if (videoSyncedCount > 0) "$videoSyncedCount 个 · ${format(videoSynced)}"
+                        else "0 个（都不符合条件）"
+                    } else "—",
+                )
+            }
+            if (includePhotos) {
+                InfoItem(
+                    title = "本地图片（正在占空间）",
+                    value = if (dbOk) "$photoCount 个 · ${format(photoBytes)}" else "—",
+                )
+                InfoItem(
+                    title = "其中可瘦身",
+                    value = if (dbOk) {
+                        if (photoSyncedCount > 0) "$photoSyncedCount 个 · ${format(photoSynced)}"
+                        else "0 个（都不符合条件）"
+                    } else "—",
+                )
+            }
+            if (!includeVideos && !includePhotos) {
+                Text(
+                    text = "还没有勾选处理类型，先在上面「处理范围」里勾上视频或图片",
+                    fontSize = 14.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.68f),
+                )
+            }
             InfoItem(
                 title = "暂存区（已移出的文件）",
-                value = when {
-                    pendingCount > 0 -> "$pendingCount 个 · ${format(pendingBytes)}"
-                    else -> "空"
-                },
+                value = if (pendingCount > 0) "$pendingCount 个 · ${format(pendingBytes)}" else "空",
             )
             Text(
                 text = "“可瘦身”= 云端已备份 + 早于时间门槛；两者缺一个都不会动。",
@@ -614,19 +626,25 @@ private fun StatsCard(
                 onClick = onScan,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    text = "视频清单",
-                    enabled = !busy,
-                    onClick = onViewVideos,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = "照片清单",
-                    enabled = !busy,
-                    onClick = onViewPhotos,
-                    modifier = Modifier.weight(1f),
-                )
+            if (includeVideos || includePhotos) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (includeVideos) {
+                        TextButton(
+                            text = "视频清单",
+                            enabled = !busy,
+                            onClick = onViewVideos,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (includePhotos) {
+                        TextButton(
+                            text = "图片清单",
+                            enabled = !busy,
+                            onClick = onViewPhotos,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
     }
