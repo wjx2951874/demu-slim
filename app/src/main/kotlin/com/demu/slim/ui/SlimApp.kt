@@ -58,6 +58,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
@@ -326,56 +327,40 @@ private fun DialogLine(label: String, value: String) {
 @Composable
 private fun ExplainCard() {
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = "做了什么", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            listOf(
-                "把云端已有备份的照片 / 视频从本地移走，数据库里只留云端索引",
-                "文件先搬到 /sdcard/DemuSlim/moved，不删除，随时能还原",
-                "比设定天数新的文件不处理，刚拍的照片视频不会被碰",
-                "官方“优化储存空间”只压照片，这里视频也一起管",
-            ).forEach {
-                Row {
-                    Text(text = "· ", fontSize = 13.sp)
-                    Text(
-                        text = it,
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    )
-                }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(text = "一键瘦身具体做什么", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            StepLine("1", "把相册数据库备份到 /sdcard/DemuSlim/backup")
+            StepLine("2", "挑出「云端已有备份」且「早于时间门槛」的视频和照片")
+            StepLine("3", "强制停止小米相册，把这些文件移到 /sdcard/DemuSlim/moved")
+            StepLine("4", "数据库里把本地路径置空，只留云端索引，和官方优化后的状态一致")
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "不会做的事",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
+            StepLine("·", "不删除任何文件，移走的文件随时能还原")
+            StepLine("·", "不碰没有云端备份的媒体，怕以后下不回来")
+            StepLine("·", "不碰比时间门槛更新的媒体")
         }
     }
 }
 
-/** 直接指定一个能处理该类型的应用，避免弹“打开方式”选择框。 */
-private fun openMedia(context: android.content.Context, row: GalleryOps.MediaRow, onError: (String) -> Unit) {
-    val lower = row.path.lowercase()
-    val isVideo = lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".mov") ||
-        lower.endsWith(".webm") || lower.endsWith(".3gp") || lower.endsWith(".avi")
-    val mime = if (isVideo) "video/*" else "image/*"
-    try {
-        val file = java.io.File(row.path)
-        if (!file.exists()) {
-            onError("文件已不存在：${row.path.substringAfterLast('/')}")
-            return
-        }
-        val uri = FileProvider.getUriForFile(context, "com.demu.slim.fileprovider", file)
-        val base = android.content.Intent(android.content.Intent.ACTION_VIEW)
-            .setDataAndType(uri, mime)
-            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-
-        // 依次锁定具体应用：小米相册 → 小米视频 → 系统图库 → 任意一个（这时才会弹选择框）
-        val targets = listOf("com.miui.gallery", "com.miui.videoplayer", "com.miui.player", "com.android.gallery3d")
-        for (pkg in targets) {
-            val intent = android.content.Intent(base).setPackage(pkg)
-            if (context.packageManager.resolveActivity(intent, 0) != null) {
-                context.startActivity(intent)
-                return
-            }
-        }
-        context.startActivity(base)
-    } catch (t: Throwable) {
-        onError(t.message ?: "打开失败")
+@Composable
+private fun StepLine(mark: String, text: String) {
+    Row {
+        Text(
+            text = mark,
+            fontSize = 13.sp,
+            modifier = Modifier.widthIn(min = 16.dp),
+            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+        )
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+        )
     }
 }
 
@@ -556,36 +541,21 @@ private fun StatsCard(
     }
 }
 
+private val AGE_OPTIONS = listOf(1, 3, 5, 7, 30, 0)
+
+private fun ageLabel(days: Int) = if (days <= 0) "不限" else "$days 天前"
+
 @Composable
 private fun AgeCard(days: Int, onPick: (Int) -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(text = "只处理多久之前的", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            Text(
-                text = if (days <= 0) "不限：所有已备份的照片和视频都会被处理"
-                else "${days} 天前的才会处理。${days} 天内拍的照片和视频，点了也不会动。",
-                fontSize = 13.sp,
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1, 3, 5, 7, 30).forEach { d ->
-                    TextButton(
-                        text = "${d}天",
-                        colors = if (days == d) ButtonDefaults.textButtonColorsPrimary()
-                        else ButtonDefaults.textButtonColors(),
-                        onClick = { onPick(d) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                TextButton(
-                    text = "不限",
-                    colors = if (days <= 0) ButtonDefaults.textButtonColorsPrimary()
-                    else ButtonDefaults.textButtonColors(),
-                    onClick = { onPick(0) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
+    val index = AGE_OPTIONS.indexOf(days).let { if (it < 0) 1 else it }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        OverlayDropdownPreference(
+            items = AGE_OPTIONS.map { ageLabel(it) },
+            selectedIndex = index,
+            title = "只处理多久之前的",
+            summary = "比这个新的文件，点了也不会动",
+            onSelectedIndexChange = { onPick(AGE_OPTIONS[it]) },
+        )
     }
 }
 
