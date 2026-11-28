@@ -159,8 +159,8 @@ fun SlimApp(vm: SlimViewModel) {
                         OptionsCard(
                             includeVideos = vm.includeVideos,
                             includePhotos = vm.includePhotos,
-                            onVideos = { vm.setIncludeVideos(it) },
-                            onPhotos = { vm.setIncludePhotos(it) },
+                            onVideos = { vm.updateIncludeVideos(it) },
+                            onPhotos = { vm.updateIncludePhotos(it) },
                         )
                     }
                     item(key = "stats") {

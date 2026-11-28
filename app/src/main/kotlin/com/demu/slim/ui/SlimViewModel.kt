@@ -36,12 +36,12 @@ class SlimViewModel(private val context: Context) {
     var includePhotos by mutableStateOf(prefs.getBoolean("include_photos", false))
         private set
 
-    fun setIncludeVideos(value: Boolean) {
+    fun updateIncludeVideos(value: Boolean) {
         includeVideos = value
         prefs.edit().putBoolean("include_videos", value).apply()
     }
 
-    fun setIncludePhotos(value: Boolean) {
+    fun updateIncludePhotos(value: Boolean) {
         includePhotos = value
         prefs.edit().putBoolean("include_photos", value).apply()
     }
