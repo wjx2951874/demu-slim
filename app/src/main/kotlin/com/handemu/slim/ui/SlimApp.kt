@@ -310,7 +310,6 @@ fun SlimApp(vm: SlimViewModel) {
                             )
                         }
                     }
-                }
             }
         }
 
