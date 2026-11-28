@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>云相册瘦身 · 下载</title>
+<meta name="description" content="把小米云相册里已经被云端同步的视频从本地移走，只保留索引；照片不动。省下几十 G 空间。">
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --fg:#16181d; --sub:#6b7280; --line:rgba(0,0,0,.08);
+    --accent:#2f6bff; --ok:#2e9e63;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#0d0f13; --card:#181b21; --fg:#eceef2; --sub:#9aa1ac; --line:rgba(255,255,255,.1);
+           --accent:#6f97ff; --ok:#5fd68a; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+       line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:640px;margin:0 auto;padding:48px 20px 64px}
+  .head{display:flex;gap:16px;align-items:center;margin-bottom:20px}
+  .icon{width:72px;height:72px;border-radius:20px;flex:0 0 auto;
+        background:linear-gradient(160deg,#7fb3ff,#2f6bff);position:relative;overflow:hidden}
+  .icon::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(120% 70% at 30% 12%,rgba(255,255,255,.55),transparent 60%)}
+  .icon span{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);font-size:30px;color:#fff}
+  h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
+  .sub{color:var(--sub);font-size:14px;margin:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin:18px 0}
+  .btn{display:block;text-align:center;text-decoration:none;background:var(--accent);color:#fff;
+       padding:15px 18px;border-radius:16px;font-weight:600;font-size:16px}
+  .btn:active{opacity:.85}
+  .meta{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;margin-top:10px}
+  h2{font-size:15px;margin:0 0 12px;color:var(--sub);font-weight:600;letter-spacing:.02em}
+  ul{margin:0;padding-left:18px}
+  li{font-size:14.5px;margin:7px 0}
+  .warn{border-left:3px solid #ffb020;padding-left:14px;color:var(--sub);font-size:13.5px}
+  footer{color:var(--sub);font-size:13px;text-align:center;margin-top:36px}
+  footer a{color:var(--accent);text-decoration:none}
+  .tag{display:inline-block;font-size:12px;color:var(--ok);border:1px solid var(--ok);
+       border-radius:999px;padding:1px 9px;margin-left:8px;vertical-align:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="icon"><span>☁</span></div>
+    <div>
+      <h1>云相册瘦身</h1>
+      <p class="sub">本地只留索引，视频搬进暂存区<span id="tag"></span></p>
+    </div>
+  </div>
+
+  <div class="card" id="dl">
+    <a class="btn" id="download" href="#">下载最新版</a>
+    <div class="meta"><span id="ver">正在读取版本…</span><span id="size"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>它做什么</h2>
+    <ul>
+      <li>把「已同步到云端」的相册视频从本地移走，只把数据库里的本地路径置空 —— 和官方「优化储存空间」完成后的状态一模一样。</li>
+      <li>相册里封面、时长、拍摄信息全都在，点开播放时自动从云端下载。</li>
+      <li>文件不删除，全部进 <code>/sdcard/DemuSlim/moved</code> 暂存区，随时可以一键还原。</li>
+      <li>默认只处理 3 天前的媒体，刚拍的、正在编辑的完全不碰。</li>
+      <li>只处理你勾选的类型：视频、照片各一个开关。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>你需要知道的</h2>
+    <p class="warn">需要 root（KernelSU / Magisk / APatch 都行）。改的是相册数据库，没有 root 读不到。首次瘦身会先备份一份 <code>gallery-first.db</code>，出问题可回滚。</p>
+  </div>
+
+  <div class="card" id="logcard" hidden>
+    <h2>更新内容</h2>
+    <ul id="changelog"></ul>
+  </div>
+
+  <footer>
+    作者 <a href="https://www.coolapk.com/u/4112338">酷安 @翰德姆</a> · 更新包托管在自己的 CDN，不走应用商店
+  </footer>
+</div>
+
+<script>
+fetch('./update.json?t=' + Date.now(), {cache:'no-store'})
+  .then(r => r.json())
+  .then(j => {
+    const dir = location.pathname.replace(/[^/]*$/, '');
+    const apk = j.apk && j.apk.startsWith('http') ? j.apk : dir + j.apk;
+    document.getElementById('download').href = apk;
+    document.getElementById('ver').textContent = 'v' + j.versionName;
+    document.getElementById('size').textContent = j.size ? (j.size/1048576).toFixed(1) + ' MB' : '';
+    document.getElementById('tag').innerHTML = '<span class="tag">v' + j.versionName + '</span>';
+    if (Array.isArray(j.changelog) && j.changelog.length) {
+      document.getElementById('logcard').hidden = false;
+      document.getElementById('changelog').innerHTML =
+        j.changelog.map(s => '<li>' + String(s).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</li>').join('');
+    }
+  })
+  .catch(() => { document.getElementById('ver').textContent = '暂时读不到版本信息'; });
+</script>
+</body>
+</html>
