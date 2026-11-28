@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.handemu.slim.core.DeviceInfo
 import com.handemu.slim.core.GalleryOps
 import com.handemu.slim.core.RootShell
+import com.handemu.slim.core.Telemetry
 import com.handemu.slim.core.UpdateChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -299,6 +300,7 @@ class SlimViewModel(private val context: Context) {
     fun slim(scope: CoroutineScope) {
         if (busy) return
         busy = true
+        val start = System.currentTimeMillis()
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 GalleryOps.slim(context, includeVideos, includePhotos, minAgeDays) { line ->
@@ -308,6 +310,17 @@ class SlimViewModel(private val context: Context) {
             withContext(Dispatchers.IO) { stats = GalleryOps.scan(context, minAgeDays) }
             busy = false
             log(if (ok) "● 瘦身流程结束（可点“还原”回滚）" else "✗ 瘦身失败", if (ok) GREEN else RED)
+            Telemetry.event(
+                context, if (ok) "slim_done" else "slim_failed",
+                mapOf(
+                    "videos" to includeVideos.toString(),
+                    "photos" to includePhotos.toString(),
+                    "days" to minAgeDays.toString(),
+                    "pendingFiles" to stats.pendingFiles.toString(),
+                    "pendingMB" to mb(stats.pendingBytes),
+                    "sec" to ((System.currentTimeMillis() - start) / 1000).toString(),
+                ),
+            )
         }
     }
 
@@ -321,6 +334,7 @@ class SlimViewModel(private val context: Context) {
             withContext(Dispatchers.IO) { stats = GalleryOps.scan(context, minAgeDays) }
             busy = false
             log(if (ok) "● 已还原" else "✗ 还原失败", if (ok) GREEN else RED)
+            Telemetry.event(context, if (ok) "restore_done" else "restore_failed", mapOf("pendingFiles" to stats.pendingFiles.toString()))
         }
     }
 
@@ -334,6 +348,7 @@ class SlimViewModel(private val context: Context) {
             withContext(Dispatchers.IO) { stats = GalleryOps.scan(context, minAgeDays) }
             busy = false
             log(if (ok) "● 暂存区已清空" else "✗ 清理失败", if (ok) GREEN else RED)
+            Telemetry.event(context, if (ok) "purge_done" else "purge_failed")
         }
     }
 

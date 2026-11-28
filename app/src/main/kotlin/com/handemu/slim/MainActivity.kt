@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.handemu.slim.ui.SlimApp
+import com.handemu.slim.ui.SlimGate
 import com.handemu.slim.ui.SlimViewModel
 
 class MainActivity : ComponentActivity() {
@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val viewModel = SlimViewModel(applicationContext)
         setContent {
-            SlimApp(viewModel)
+            SlimGate(viewModel)
         }
     }
 }

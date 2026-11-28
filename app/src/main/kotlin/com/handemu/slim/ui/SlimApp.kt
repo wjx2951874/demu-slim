@@ -76,6 +76,54 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import java.util.Locale
 
+/** 未激活先走激活页；已激活在每次启动时静默复核一次关注状态。 */
+@Composable
+fun SlimGate(vm: SlimViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var activated by remember { androidx.compose.runtime.mutableStateOf(Telemetry.isActivated(context)) }
+    var notice by remember { androidx.compose.runtime.mutableStateOf("") }
+
+    LaunchedEffect(activated) {
+        if (!activated) return@LaunchedEffect
+        Telemetry.event(context, "app_open")
+        val name = Telemetry.coolapkName(context) ?: return@LaunchedEffect
+        val uid = Telemetry.coolapkUid(context)?.takeIf { id -> id.all { it.isDigit() } }
+        val id = uid ?: name
+        val quick = FanVerify.verify(id, fresh = false)
+        val result = if (quick.state == FollowState.NOT_FOLLOWING) FanVerify.verify(id, fresh = true) else quick
+        when (result.state) {
+            FollowState.NOT_FOLLOWING -> {
+                notice = "你似乎已经不在作者的粉丝列表里了。可能是取消了关注，也可能改过昵称。重新关注 @翰德姆 后再核对一次。"
+                activated = false
+                Telemetry.event(context, "launch_check_revoked")
+            }
+            FollowState.FOLLOWING -> {
+                result.uid?.let { Telemetry.updateUid(context, it) }
+                Telemetry.event(context, "launch_check_ok")
+            }
+            FollowState.UNKNOWN -> Telemetry.event(context, "launch_check_offline")
+        }
+    }
+
+    if (activated) {
+        SlimApp(vm)
+    } else {
+        ActivationScreen(
+            device = Telemetry.deviceLabel(),
+            android = Telemetry.androidLabel(),
+            versionName = vm.versionName,
+            versionCode = com.handemu.slim.BuildConfig.VERSION_CODE,
+            initialNickname = Telemetry.coolapkName(context).orEmpty(),
+            notice = notice,
+            onActivate = { nickname, uid ->
+                Telemetry.activate(context, nickname, uid)
+                notice = ""
+                activated = true
+            },
+        )
+    }
+}
+
 @Composable
 fun SlimApp(vm: SlimViewModel) {
     val systemDark = isSystemInDarkTheme()
@@ -110,7 +158,7 @@ fun SlimApp(vm: SlimViewModel) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                TopAppBar(title = "云相册瘦身", scrollBehavior = scrollBehavior)
+                TopAppBar(title = "Demu轻册", scrollBehavior = scrollBehavior)
             },
         ) { paddingValues ->
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
