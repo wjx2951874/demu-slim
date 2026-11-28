@@ -3,15 +3,17 @@ package com.handemu.slim.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -26,15 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.handemu.slim.core.FanVerify
 import com.handemu.slim.core.FollowState
 import com.handemu.slim.core.Telemetry
@@ -42,9 +42,9 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -52,10 +52,11 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 /**
- * 激活页：说明、关注作者、填昵称/UID、勾选协议、校验通过才放行。
- * 进来先发一条 activation_open，方便看出有多少人卡在这一步。
+ * 激活门禁：说明、规则、作者、填昵称或 UID、勾协议、校验通过才进主界面。
+ * 协议用系统弹窗样式，读完点「同意」才记到本地。
  */
 @Composable
 fun ActivationScreen(
@@ -66,6 +67,7 @@ fun ActivationScreen(
     initialNickname: String = "",
     notice: String = "",
     onActivate: (nickname: String, uid: String?) -> Unit,
+    onReport: (String, Map<String, String>) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     var nickname by remember { mutableStateOf(initialNickname) }
@@ -78,7 +80,7 @@ fun ActivationScreen(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        Telemetry.event(context, "activation_open")
+        onReport("activation_open", emptyMap())
     }
 
     MiuixTheme(colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
@@ -94,24 +96,30 @@ fun ActivationScreen(
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
             ) {
                 if (notice.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Card {
-                        Text(text = notice, modifier = Modifier.padding(16.dp), fontSize = 14.sp, lineHeight = 20.sp)
+                    SectionLabel("提醒")
+                    Card(colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.errorContainer)) {
+                        Text(
+                            modifier = Modifier.padding(16.dp),
+                            text = notice,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                        )
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
-                SmallTitle("为什么要求激活")
+                Spacer(Modifier.height(4.dp))
+                SectionLabel("为什么要求激活")
                 Card {
-                    Column(Modifier.padding(16.dp)) {
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) {
                         Text(
-                            text = "这个工具会用 root 直接改相册数据库，把已经同步到云端的视频从本地挪走。" +
-                                "要求先激活，是想把工具交给看得懂风险、愿意为自己设备负责的人，也挡掉随手转发、批量搬运和拿去卖的人。",
+                            text = "这个工具会用 root 直接改相册的数据库，把已经同步到云端的视频从本地挪走。" +
+                                "要求先激活，是希望把工具交到看得懂风险、愿意为自己设备负责的人手里，" +
+                                "同时挡掉那些不清楚后果、只想随手试一下，或者拿去批量转发、倒卖和滥用的人。",
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
                         )
                         Text(
-                            text = "激活即表示你已阅读并同意下方《用户协议与隐私政策》：操作风险由你自己承担，" +
+                            text = "激活即表示你已阅读并同意下方的《用户协议与隐私政策》：一切操作风险由你自行承担，" +
                                 "作者不对使用后果负责。",
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
@@ -123,13 +131,42 @@ fun ActivationScreen(
                             color = MiuixTheme.colorScheme.primary,
                             modifier = Modifier
                                 .padding(top = 10.dp)
-                                .clickable { showAgreement = true },
+                                .clickable {
+                                    onReport("open_agreement", emptyMap())
+                                    showAgreement = true
+                                },
                         )
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
-                SmallTitle("作者")
+                SectionLabel("激活规则（请务必看清）")
+                Card(colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.errorContainer)) {
+                    Column(
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("激活资格与账号、设备绑定", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "① 激活与您填写的酷安账号、这台设备绑定，仅限本人使用，不可转借、代激活或转卖。",
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.sp,
+                        )
+                        Text(
+                            text = "② 不要用他人的酷安账号激活。激活记录可回溯到账号与设备，查实后取消资格，设备可能被列入黑名单。",
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.sp,
+                        )
+                        Text(
+                            text = "③ 激活后请不要取消关注。例行核对会把取关的账号移出名单，并可能列入黑名单，届时工具将无法使用。",
+                            fontSize = 13.5.sp,
+                            lineHeight = 19.sp,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                SectionLabel("作者")
                 Card {
                     Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -137,30 +174,38 @@ fun ActivationScreen(
                             Text(
                                 "酷安 UID 4112338 · 关注之后才能通过校验",
                                 fontSize = 12.5.sp,
-                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                color = MiuixTheme.colorScheme.onBackgroundVariant,
                             )
                         }
                         Spacer(Modifier.size(12.dp))
                         TextButton(
                             text = "去关注",
-                            onClick = { uriHandler.openUri(Telemetry.COOLAPK_PROFILE) },
+                            onClick = {
+                                onReport("open_profile", emptyMap())
+                                uriHandler.openUri(Telemetry.COOLAPK_PROFILE)
+                            },
+                            minWidth = 72.dp,
+                            minHeight = 32.dp,
+                            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
                         )
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SmallTitle("昵称或 UID")
+                SectionLabel("您的酷安昵称或 UID")
                 TextField(
                     value = nickname,
                     onValueChange = { nickname = it.trimStart().take(24) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = "推荐填 UID，也可以填昵称",
+                    label = "推荐填 UID",
+                    useLabelAsPlaceholder = true,
+                    singleLine = true,
                 )
                 Text(
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                    text = "10 分钟内最多校验两次，超了等一会儿再试。",
+                    text = "10 分钟内最多校验两次，超限请等 10 分钟后再试。提交前请确认昵称或 UID 填写无误。",
                     fontSize = 12.5.sp,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
                 )
                 Text(
                     modifier = Modifier
@@ -181,13 +226,13 @@ fun ActivationScreen(
                         Text(
                             "另一种：分享自己的主页，链接 /u/ 后面那串数字就是 UID。",
                             fontSize = 12.5.sp,
-                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            color = MiuixTheme.colorScheme.onBackgroundVariant,
                         )
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SmallTitle("授权与隐私")
+                SectionLabel("授权与隐私")
                 Card {
                     Row(
                         modifier = Modifier
@@ -198,41 +243,46 @@ fun ActivationScreen(
                         Checkbox(
                             state = if (consent) ToggleableState.On else ToggleableState.Off,
                             onClick = {
-                                consent = !consent
-                                if (consent) Telemetry.recordAgreement(context)
+                                if (!consent) {
+                                    showAgreement = true
+                                } else {
+                                    consent = false
+                                    onReport("agreement_revoked", emptyMap())
+                                }
                             },
                         )
                         Spacer(Modifier.size(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = buildAnnotatedString {
-                                    append("我已阅读并同意")
+                                    append("您已阅读并同意")
                                     withStyle(SpanStyle(color = MiuixTheme.colorScheme.primary)) {
                                         append("《用户协议与隐私政策》")
                                     }
                                 },
                                 fontSize = 14.sp,
                                 lineHeight = 20.sp,
-                                modifier = Modifier.clickable { showAgreement = true },
-                            )
-                            Text(
-                                text = if (consent) {
-                                    "已同意 · v${Telemetry.AGREEMENT_VERSION}（${Telemetry.AGREEMENT_DATE}）"
-                                } else {
-                                    "点蓝色文字看全文，勾选后才能校验"
+                                modifier = Modifier.clickable {
+                                    onReport("open_agreement", emptyMap())
+                                    showAgreement = true
                                 },
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                modifier = Modifier.padding(top = 2.dp),
                             )
+                            if (consent) {
+                                Text(
+                                    text = "已同意 · v${Telemetry.AGREEMENT_VERSION}（${Telemetry.AGREEMENT_DATE}）",
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SmallTitle("本机信息")
+                SectionLabel("本机信息")
                 Card {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         InfoRow("机型", device)
                         InfoRow("系统", android)
                         InfoRow("版本", "$versionName ($versionCode)")
@@ -240,142 +290,195 @@ fun ActivationScreen(
                 }
 
                 if (message.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
                     Text(
+                        modifier = Modifier.padding(vertical = 10.dp),
                         text = message,
                         fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = androidx.compose.ui.graphics.Color(0xFFD03030),
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        color = MiuixTheme.colorScheme.error,
                     )
                 }
 
-                Spacer(Modifier.height(18.dp))
-                Button(
-                    onClick = {
-                        if (!consent) {
-                            message = "请先勾选同意《用户协议与隐私政策》"
-                            return@Button
-                        }
-                        if (nickname.isBlank()) {
-                            message = "先填酷安昵称或 UID"
-                            return@Button
-                        }
-                        message = ""
-                        verifying = true
-                        scope.launch {
-                            val id = nickname.trim()
-                            Telemetry.event(context, "activation_submit", mapOf("key" to if (id.all { it.isDigit() }) "uid" else "name"))
-                            val result = FanVerify.verify(id, fresh = true)
-                            verifying = false
-                            when (result.state) {
-                                FollowState.FOLLOWING -> {
-                                    val name = result.name ?: id
-                                    onActivate(name, result.uid)
-                                    Telemetry.updateUid(context, result.uid)
-                                    Telemetry.event(context, "activation_ok")
-                                }
-                                FollowState.NOT_FOLLOWING -> {
-                                    message = "没在粉丝列表里找到你。先去酷安关注 @翰德姆，过几分钟再点一次。"
-                                    Telemetry.event(context, "activation_not_following")
-                                }
-                                FollowState.UNKNOWN -> {
-                                    message = result.message ?: "暂时核对不了，检查网络后重试"
-                                    Telemetry.event(context, "activation_unknown")
+                Box(Modifier.padding(vertical = 14.dp).fillMaxWidth()) {
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        onClick = {
+                            if (verifying) return@Button
+                            when {
+                                nickname.trim().isEmpty() -> message = "昵称不能为空。"
+                                !consent -> message = "请先阅读并同意《用户协议与隐私政策》。"
+                                else -> {
+                                    message = ""
+                                    verifying = true
+                                    val key = nickname.trim()
+                                    onReport("activate_try", mapOf("key" to if (key.all { it.isDigit() }) "uid" else "name"))
+                                    scope.launch {
+                                        val result = FanVerify.verify(key, fresh = true)
+                                        verifying = false
+                                        when (result.state) {
+                                            FollowState.FOLLOWING -> {
+                                                val resolved = result.name ?: key
+                                                onReport(
+                                                    "activate_ok",
+                                                    mapOf("name" to resolved, "uid" to (result.uid ?: "")),
+                                                )
+                                                onActivate(resolved, result.uid)
+                                            }
+                                            FollowState.NOT_FOLLOWING -> {
+                                                onReport("activate_denied", mapOf("key" to key))
+                                                message = "粉丝列表里暂时没有「$key」。刚关注可能要等十几秒，再点一次；" +
+                                                    "如果还是没有，确认一下昵称有没有打错。"
+                                            }
+                                            FollowState.UNKNOWN -> {
+                                                onReport("activate_offline", emptyMap())
+                                                message = result.message ?: "暂时核对不了，检查网络后重试。"
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    },
-                    enabled = !verifying,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = if (verifying) "正在核对…" else "校验并激活", fontSize = 16.sp)
+                        },
+                    ) {
+                        Text(text = if (verifying) "正在核对粉丝列表…" else "进入 Demu轻册", fontSize = 16.sp)
+                    }
                 }
-                Text(
-                    text = "激活只记录昵称、机型与操作次数；相册内容、文件名和路径不会上传。",
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                    modifier = Modifier.padding(start = 4.dp, top = 10.dp, end = 4.dp),
-                )
             }
         }
-    }
 
-    if (showAgreement) {
-        AgreementDialog(device = device, android = android, onDismiss = { showAgreement = false })
-    }
-}
-
-@Composable
-private fun InfoRow(title: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            fontSize = 13.5.sp,
-            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            modifier = Modifier.width(58.dp),
-        )
-        Text(text = value, fontSize = 13.5.sp)
-    }
-}
-
-@Composable
-private fun AgreementDialog(device: String, android: String, onDismiss: () -> Unit) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Card(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+        WindowDialog(
+            show = showAgreement,
+            title = "用户协议与隐私政策",
+            summary = "版本 ${Telemetry.AGREEMENT_VERSION} · 生效 ${Telemetry.AGREEMENT_DATE}",
+            onDismissRequest = { showAgreement = false },
+        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
+                    .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                Text(
-                    text = "用户协议与隐私政策 v${Telemetry.AGREEMENT_VERSION}",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = """
-                        一、用途与风险
-                        本应用通过 root 权限修改小米相册（com.miui.gallery）的数据库字段，把已同步到云端的视频从本地移走，并在本地暂存区保留原文件。所有操作由你自行发起，风险（包括数据异常、相册显示异常）由你自行承担，作者不对后果负责。请先自行备份重要数据。
-
-                        二、激活与校验
-                        激活需要填写你的酷安昵称或 UID，并与作者的粉丝列表比对。比对由作者的服务器完成，服务器只保存昵称、UID 与关注状态，用于确认你是真实的用户。
-
-                        三、会收集哪些信息
-                        激活与使用过程中，以下信息会上传到作者的服务器：机型、系统版本、Android API 级别、Build 指纹、内核版本、应用版本、安装标识（ANDROID_ID）、语言、root 管理器类型、酷安昵称与 UID，以及操作事件（例如提交激活、完成一次瘦身及其数量与体积、还原、清空暂存区）。
-
-                        四、不会收集哪些信息
-                        相册里的照片、视频内容，文件名、文件路径、缩略图，一并不会上传。瘦身事件里只有数量和总字节数，没有具体是哪个文件。
-
-                        五、数据用途与保留
-                        数据仅用于统计使用情况、排查问题、判断是否需要调整激活门槛，不做广告投放，不向第三方出售或共享。如需删除与你自己相关的记录，可通过酷安联系作者。
-
-                        六、其他
-                        本应用与小米公司无关，非官方产品。若你不同意上述条款，请不要激活，也不要继续使用。
-                    """.trimIndent(),
-                    fontSize = 13.sp,
-                    lineHeight = 21.sp,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "本次信息：$device · $android",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                )
-                Spacer(Modifier.height(14.dp))
-                TextButton(
-                    text = "关闭",
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                AgreementText.sections.forEach { (heading, body) ->
+                    Text(
+                        text = heading,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    )
+                    Text(
+                        text = body,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Button(
+                    onClick = { showAgreement = false },
+                    modifier = Modifier.weight(1f),
+                    minWidth = 0.dp,
+                    minHeight = 46.dp,
+                    cornerRadius = 23.dp,
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    Text(
+                        text = "不同意",
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Button(
+                    onClick = {
+                        Telemetry.recordAgreement(context)
+                        consent = true
+                        showAgreement = false
+                        onReport("agreement_accepted", mapOf("version" to Telemetry.AGREEMENT_VERSION))
+                    },
+                    modifier = Modifier.weight(1f),
+                    minWidth = 0.dp,
+                    minHeight = 46.dp,
+                    cornerRadius = 23.dp,
+                    insideMargin = PaddingValues(0.dp),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(
+                        text = "同意",
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        color = MiuixTheme.colorScheme.onBackgroundVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(label, fontSize = 13.sp, color = MiuixTheme.colorScheme.onBackgroundVariant)
+        Spacer(Modifier.weight(1f))
+        Text(value, fontSize = 13.sp)
+    }
+}
+
+/** 完整正式协议。改文案要把 Telemetry.AGREEMENT_VERSION 一起升上去。 */
+internal object AgreementText {
+    val sections: List<Pair<String, String>> = listOf(
+        "一、这是什么" to
+            "Demu轻册（下面叫“本应用”）是一个本地工具：它读取小米相册（com.miui.gallery）的数据库，把已经同步到云端的视频从手机本地移走，" +
+            "本地只保留一条索引记录，原文件先放进手机上的暂存目录，确认没问题后可以自己删掉。它不改云端、不删云端，" +
+            "也不做压缩转码。首次打开要先激活，激活通过才能用；这份协议说明激活时会做什么、会记录哪些信息，以及你需要知道的风险。",
+        "二、适配范围" to
+            "现阶段主要验证在小米 15（HyperOS 4 / Android 17）上，需要 KernelSU、Magisk 或 APatch 提供的 root 权限。" +
+            "其他机型、其他系统版本没有逐一验证，可能读不到相册数据库或行为不一致，请自行判断是否尝试。" +
+            "本应用通过修改相册数据库模拟官方的“优化储存空间”终态，属于非官方做法。",
+        "三、为什么要求关注" to
+            "本应用没有上架任何应用商店，所有下载、更新和问题反馈都通过我的酷安主页发布。" +
+            "要求先关注，是为了让使用者和发布渠道对得上：出问题时能确认你装的是正规渠道的最新版，我发新版本时也能通知到你，" +
+            "同时减少被批量转发、重复领取和倒卖的情况。这不是要你的账号权限，我无法用你的账号发任何东西，也不会拿你的关注关系做别的事。",
+        "四、怎么校验" to
+            "填你的酷安昵称或数字 UID，我会核对它是否在关注列表里：在，就通过；不在，会提示你先去关注再来。" +
+            "整个过程不要求你扫码、登录或提供密码，也不会读取你的私信、关注流或钱包。",
+        "五、校验次数限制" to
+            "为防止接口被恶意刷，同一个使用者 10 分钟内最多校验两次，超过就要等 10 分钟后再试。" +
+            "所以提交前请确认昵称或 UID 没有打错——数字 UID 最稳，改昵称不影响。",
+        "六、会记录什么" to
+            "设备型号与品牌、系统版本与补丁、内核版本、CPU 架构、语言与时区、Android ID（只存哈希，用于分辨是不是同一台设备）、" +
+            "应用版本、root 管理器类型（KernelSU / Magisk / APatch），以及每次打开、激活校验的时间与结果，还有你填的昵称或 UID。" +
+            "使用过程中还会记录操作事件：开始瘦身、瘦身的类型与条数、移走的文件总数量和总体积、耗时、还原、清空暂存区、检查更新。" +
+            "用途是判断兼容性、排查问题、统计使用情况和改进体验。",
+        "七、不会碰的东西" to
+            "相册里的照片和视频本身、文件名、文件路径、缩略图，一并不会上传——操作记录里只有数量和总字节数，看不出具体是哪个文件。" +
+            "位置、通讯录、短信、通话记录、麦克风、摄像头、剪贴板、已安装应用清单、你的酷安私信和钱包，也都不会读取或上传。",
+        "八、存在哪里、留多久" to
+            "记录保存在 Cloudflare 的键值存储里。明细按月滚动覆盖，最多留 90 天；用于去重的设备摘要和激活状态会长期保留。传输走 HTTPS。",
+        "九、你的权利" to
+            "随时可以卸载本应用停止上报；清除应用数据会删掉本地记录和激活状态。想查阅或删除跟设备相关的记录、或撤回同意，" +
+            "可以酷安私信找我，撤回后需要重新同意才能继续用。",
+        "十、风险提示" to
+            "本应用会改动相册数据库，可能导致相册显示异常、云端与本地状态不一致、数据丢失，风险由你承担。" +
+            "使用前请自行备份重要数据（应用会先把原文件放进暂存目录，但暂存目录被清理或误删就无法恢复）。" +
+            "不接受以上任何一条，请不要激活，直接卸载。",
+        "十一、第三方与商标" to
+            "本应用与小米、金山、酷安均无隶属关系，非官方产品。小米、Redmi、HyperOS、MIUI 等名称与商标归其各自权利人所有，" +
+            "此处仅用于说明适配对象。",
+        "十二、变更" to
+            "协议改动会升版本号，届时需要重新阅读并同意；不同意就用不了相应功能。",
+    )
 }
