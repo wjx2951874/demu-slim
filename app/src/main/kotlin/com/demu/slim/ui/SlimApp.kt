@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -81,6 +82,9 @@ fun SlimApp(vm: SlimViewModel) {
 
         // null / "slim" / "restore" / "purge"
         var pending by remember { mutableStateOf<String?>(null) }
+        // 日志默认只留一行，开始处理时自动展开
+        var logExpanded by remember { mutableStateOf(false) }
+        LaunchedEffect(vm.busy) { if (vm.busy) logExpanded = true }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -202,11 +206,12 @@ fun SlimApp(vm: SlimViewModel) {
                         }
                     }
                     item(key = "log") {
-                        Column {
-                            Text(text = "运行日志", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            LogPanel(lines = vm.logs, modifier = Modifier.fillMaxWidth())
-                        }
+                        LogCard(
+                            lines = vm.logs,
+                            busy = vm.busy,
+                            expanded = logExpanded,
+                            onToggle = { logExpanded = !logExpanded },
+                        )
                     }
                 }
             }
@@ -716,6 +721,56 @@ private fun DetailCard(
 
 private fun dateOf(ms: Long): String = if (ms <= 0) "未知时间" else
     java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(java.util.Date(ms))
+
+@Composable
+private fun LogCard(
+    lines: List<LogLine>,
+    busy: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val last = lines.lastOrNull()
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { onToggle() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = "运行日志", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        if (busy) {
+                            Text(
+                                text = "  ·  进行中",
+                                fontSize = 13.sp,
+                                color = Color(0xFFF5A623),
+                            )
+                        }
+                    }
+                    Text(
+                        text = last?.text ?: "还没有记录",
+                        modifier = Modifier.padding(top = 3.dp),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontFamily = FontFamily.Monospace,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    )
+                }
+                Text(
+                    text = if (expanded) "收起" else "展开",
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(start = 12.dp),
+                )
+            }
+            if (expanded) {
+                Spacer(modifier = Modifier.height(10.dp))
+                LogPanel(lines = lines, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
 
 @Composable
 private fun LogPanel(lines: List<LogLine>, modifier: Modifier = Modifier) {
