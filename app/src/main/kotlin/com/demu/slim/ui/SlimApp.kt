@@ -65,6 +65,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -152,11 +153,10 @@ fun SlimApp(vm: SlimViewModel) {
                             galleryVersion = vm.galleryVersion,
                         )
                     }
-                    item(key = "age") {
-                        AgeCard(days = vm.minAgeDays, onPick = { vm.pickAgeDays(it) })
-                    }
-                    item(key = "options") {
-                        OptionsCard(
+                    item(key = "scope") {
+                        ScopeCard(
+                            days = vm.minAgeDays,
+                            onPickAge = { vm.pickAgeDays(it) },
                             includeVideos = vm.includeVideos,
                             includePhotos = vm.includePhotos,
                             onVideos = { vm.updateIncludeVideos(it) },
@@ -632,47 +632,56 @@ private fun StatsCard(
     }
 }
 
+private val AGE_OPTIONS = listOf(1, 3, 5, 7, 30, 0)
+
+private fun ageLabel(days: Int) = if (days <= 0) "不限" else "$days 天前"
+
 @Composable
-private fun OptionsCard(
+private fun ScopeCard(
+    days: Int,
+    onPickAge: (Int) -> Unit,
     includeVideos: Boolean,
     includePhotos: Boolean,
     onVideos: (Boolean) -> Unit,
     onPhotos: (Boolean) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionHeader("处理范围", "只处理勾选的类型，没勾的完全不碰")
-        Card(modifier = Modifier.fillMaxWidth()) {
-            SwitchPreference(
+    val index = AGE_OPTIONS.indexOf(days).let { if (it < 0) 1 else it }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+                Text(text = "处理范围", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    text = "只有勾选的类型、且拍摄于时间门槛之前的，才会被处理",
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.68f),
+                )
+            }
+            OverlayDropdownPreference(
+                items = AGE_OPTIONS.map { ageLabel(it) },
+                selectedIndex = index,
+                title = "只处理多久之前的",
+                onSelectedIndexChange = { onPickAge(AGE_OPTIONS[it]) },
+            )
+            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                Text(
+                    text = "处理类型",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                )
+            }
+            CheckboxPreference(
+                title = "视频",
                 checked = includeVideos,
                 onCheckedChange = onVideos,
-                title = "包含视频",
                 summary = "移走后播放需重新从云端下载",
             )
-            SwitchPreference(
+            CheckboxPreference(
+                title = "图片",
                 checked = includePhotos,
                 onCheckedChange = onPhotos,
-                title = "包含照片",
                 summary = "多数已被官方优化过，一般不用再处理",
-            )
-        }
-    }
-}
-
-/** 卡片外的小节标题，和系统设置的分组标题一致 */
-@Composable
-private fun SectionHeader(title: String, subtitle: String? = null) {
-    Column(modifier = Modifier.padding(start = 30.dp, end = 30.dp)) {
-        Text(
-            text = title,
-            fontSize = 13.sp,
-            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-        )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 2.dp),
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.42f),
             )
         }
     }
@@ -682,37 +691,14 @@ private val APPEARANCE_OPTIONS = listOf("跟随系统", "浅色", "深色")
 
 @Composable
 private fun AppearanceCard(index: Int, onPick: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionHeader("外观")
-        Card(modifier = Modifier.fillMaxWidth()) {
-            OverlayDropdownPreference(
-                items = APPEARANCE_OPTIONS,
-                selectedIndex = index.coerceIn(0, 2),
-                title = "主题",
-                summary = "浅色 / 深色 / 跟随系统",
-                onSelectedIndexChange = onPick,
-            )
-        }
-    }
-}
-
-private val AGE_OPTIONS = listOf(1, 3, 5, 7, 30, 0)
-
-private fun ageLabel(days: Int) = if (days <= 0) "不限" else "$days 天前"
-
-@Composable
-private fun AgeCard(days: Int, onPick: (Int) -> Unit) {
-    val index = AGE_OPTIONS.indexOf(days).let { if (it < 0) 1 else it }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionHeader("时间门槛", "比这个新的文件，点了也不会动")
-        Card(modifier = Modifier.fillMaxWidth()) {
-            OverlayDropdownPreference(
-                items = AGE_OPTIONS.map { ageLabel(it) },
-                selectedIndex = index,
-                title = "只处理多久之前的",
-                onSelectedIndexChange = { onPick(AGE_OPTIONS[it]) },
-            )
-        }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        OverlayDropdownPreference(
+            items = APPEARANCE_OPTIONS,
+            selectedIndex = index.coerceIn(0, 2),
+            title = "外观",
+            summary = "浅色 / 深色 / 跟随系统",
+            onSelectedIndexChange = onPick,
+        )
     }
 }
 
