@@ -141,7 +141,7 @@ fun SlimApp(vm: SlimViewModel) {
                             DetailCard(
                                 title = vm.detailsTitle,
                                 rows = vm.details,
-                                onOpen = { row -> openMedia(context, row) { msg -> vm.log("✗ $msg", SlimViewModel.RED) } },
+                                onOpen = { row -> openMedia(context, row, onError = { msg: String -> vm.log("✗ $msg", SlimViewModel.RED) }) },
                             )
                         }
                     }
@@ -361,6 +361,38 @@ private fun StepLine(mark: String, text: String) {
             fontSize = 13.sp,
             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
         )
+    }
+}
+
+/** 直接指定一个能处理该类型的应用，避免弹“打开方式”选择框。 */
+private fun openMedia(context: android.content.Context, row: GalleryOps.MediaRow, onError: (String) -> Unit) {
+    val lower = row.path.lowercase()
+    val isVideo = lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".mov") ||
+        lower.endsWith(".webm") || lower.endsWith(".3gp") || lower.endsWith(".avi")
+    val mime = if (isVideo) "video/*" else "image/*"
+    try {
+        val file = java.io.File(row.path)
+        if (!file.exists()) {
+            onError("文件已不存在：${row.path.substringAfterLast('/')}")
+            return
+        }
+        val uri = FileProvider.getUriForFile(context, "com.demu.slim.fileprovider", file)
+        val base = android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(uri, mime)
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        // 依次锁定具体应用：小米相册 → 小米视频 → 系统图库 → 任意一个（这时才会弹选择框）
+        val targets = listOf("com.miui.gallery", "com.miui.videoplayer", "com.miui.player", "com.android.gallery3d")
+        for (pkg in targets) {
+            val intent = android.content.Intent(base).setPackage(pkg)
+            if (context.packageManager.resolveActivity(intent, 0) != null) {
+                context.startActivity(intent)
+                return
+            }
+        }
+        context.startActivity(base)
+    } catch (t: Throwable) {
+        onError(t.message ?: "打开失败")
     }
 }
 
