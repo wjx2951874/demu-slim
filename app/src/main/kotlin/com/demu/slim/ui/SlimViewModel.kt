@@ -21,6 +21,8 @@ data class LogLine(val text: String, val color: Int)
 
 class SlimViewModel(private val context: Context) {
 
+    private val prefs = context.getSharedPreferences("demu_slim", Context.MODE_PRIVATE)
+
     var rootReady by mutableStateOf(false)
         private set
     var busy by mutableStateOf(false)
@@ -29,10 +31,20 @@ class SlimViewModel(private val context: Context) {
         private set
     var logs by mutableStateOf<List<LogLine>>(emptyList())
         private set
-    var includeVideos by mutableStateOf(true)
-    var includePhotos by mutableStateOf(false)
+    var includeVideos by mutableStateOf(prefs.getBoolean("include_videos", true))
+        private set
+    var includePhotos by mutableStateOf(prefs.getBoolean("include_photos", false))
+        private set
 
-    private val prefs = context.getSharedPreferences("demu_slim", Context.MODE_PRIVATE)
+    fun setIncludeVideos(value: Boolean) {
+        includeVideos = value
+        prefs.edit().putBoolean("include_videos", value).apply()
+    }
+
+    fun setIncludePhotos(value: Boolean) {
+        includePhotos = value
+        prefs.edit().putBoolean("include_photos", value).apply()
+    }
 
     /** 功能介绍卡是否展开，收起状态会记住。 */
     var introVisible by mutableStateOf(!prefs.getBoolean("intro_hidden", false))
@@ -57,12 +69,13 @@ class SlimViewModel(private val context: Context) {
         prefs.edit().putBoolean("intro_hidden", false).apply()
     }
 
-    /** 只处理这么多天之前的媒体；0 表示不限。 */
-    var minAgeDays by mutableStateOf(3)
+    /** 只处理这么多天之前的媒体；0 表示不限。会记住上次的选择。 */
+    var minAgeDays by mutableStateOf(prefs.getInt("min_age_days", 3))
         private set
 
     fun pickAgeDays(days: Int) {
         minAgeDays = days
+        prefs.edit().putInt("min_age_days", days).apply()
         log(if (days <= 0) "· 时间门槛改为：不限" else "· 时间门槛改为：${days} 天前", BLUE)
     }
 

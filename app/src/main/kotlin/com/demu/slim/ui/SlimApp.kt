@@ -159,8 +159,8 @@ fun SlimApp(vm: SlimViewModel) {
                         OptionsCard(
                             includeVideos = vm.includeVideos,
                             includePhotos = vm.includePhotos,
-                            onVideos = { vm.includeVideos = it },
-                            onPhotos = { vm.includePhotos = it },
+                            onVideos = { vm.setIncludeVideos(it) },
+                            onPhotos = { vm.setIncludePhotos(it) },
                         )
                     }
                     item(key = "stats") {
@@ -639,28 +639,40 @@ private fun OptionsCard(
     onVideos: (Boolean) -> Unit,
     onPhotos: (Boolean) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
-                Text(text = "处理范围", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                Text(
-                    text = "只有勾选的类型才会被处理，没勾的完全不碰",
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 2.dp),
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                )
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionHeader("处理范围", "只处理勾选的类型，没勾的完全不碰")
+        Card(modifier = Modifier.fillMaxWidth()) {
             SwitchPreference(
                 checked = includeVideos,
                 onCheckedChange = onVideos,
                 title = "包含视频",
-                summary = "视频移走后，播放需要从云端重新下载",
+                summary = "移走后播放需重新从云端下载",
             )
             SwitchPreference(
                 checked = includePhotos,
                 onCheckedChange = onPhotos,
                 title = "包含照片",
-                summary = "照片多数已被官方优化过，一般不需要再处理",
+                summary = "多数已被官方优化过，一般不用再处理",
+            )
+        }
+    }
+}
+
+/** 卡片外的小节标题，和系统设置的分组标题一致 */
+@Composable
+private fun SectionHeader(title: String, subtitle: String? = null) {
+    Column(modifier = Modifier.padding(start = 30.dp, end = 30.dp)) {
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 2.dp),
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.42f),
             )
         }
     }
@@ -670,14 +682,17 @@ private val APPEARANCE_OPTIONS = listOf("跟随系统", "浅色", "深色")
 
 @Composable
 private fun AppearanceCard(index: Int, onPick: (Int) -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        OverlayDropdownPreference(
-            items = APPEARANCE_OPTIONS,
-            selectedIndex = index.coerceIn(0, 2),
-            title = "外观",
-            summary = "浅色 / 深色 / 跟随系统",
-            onSelectedIndexChange = onPick,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionHeader("外观")
+        Card(modifier = Modifier.fillMaxWidth()) {
+            OverlayDropdownPreference(
+                items = APPEARANCE_OPTIONS,
+                selectedIndex = index.coerceIn(0, 2),
+                title = "主题",
+                summary = "浅色 / 深色 / 跟随系统",
+                onSelectedIndexChange = onPick,
+            )
+        }
     }
 }
 
@@ -688,14 +703,16 @@ private fun ageLabel(days: Int) = if (days <= 0) "不限" else "$days 天前"
 @Composable
 private fun AgeCard(days: Int, onPick: (Int) -> Unit) {
     val index = AGE_OPTIONS.indexOf(days).let { if (it < 0) 1 else it }
-    Card(modifier = Modifier.fillMaxWidth()) {
-        OverlayDropdownPreference(
-            items = AGE_OPTIONS.map { ageLabel(it) },
-            selectedIndex = index,
-            title = "只处理多久之前的",
-            summary = "比这个新的文件，点了也不会动",
-            onSelectedIndexChange = { onPick(AGE_OPTIONS[it]) },
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionHeader("时间门槛", "比这个新的文件，点了也不会动")
+        Card(modifier = Modifier.fillMaxWidth()) {
+            OverlayDropdownPreference(
+                items = AGE_OPTIONS.map { ageLabel(it) },
+                selectedIndex = index,
+                title = "只处理多久之前的",
+                onSelectedIndexChange = { onPick(AGE_OPTIONS[it]) },
+            )
+        }
     }
 }
 
