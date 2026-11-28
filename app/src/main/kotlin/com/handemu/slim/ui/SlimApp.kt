@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,9 +34,6 @@ import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +61,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -153,17 +148,7 @@ fun SlimApp(vm: SlimViewModel) {
                 controller.isAppearanceLightNavigationBars = !dark
             }
         }
-        val listState = rememberLazyListState()
-        val collapsed by remember {
-            derivedStateOf {
-                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 40
-            }
-        }
-        val titleAlpha by animateFloatAsState(
-            targetValue = if (collapsed) 1f else 0f,
-            animationSpec = tween(durationMillis = 180),
-            label = "titleAlpha",
-        )
+        val scrollBehavior = MiuixScrollBehavior()
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
         LaunchedEffect(Unit) { vm.refreshRoot(scope); vm.checkUpdate(scope) }
@@ -179,18 +164,17 @@ fun SlimApp(vm: SlimViewModel) {
             topBar = {
                 TopAppBar(
                     title = "Demu轻册",
-                    titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha),
+                    largeTitle = "Demu轻册",
+                    scrollBehavior = scrollBehavior,
                 )
             },
-            contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
         ) { paddingValues ->
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
-                    state = listState,
                     modifier = Modifier
                         .fillMaxHeight()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .widthIn(max = 640.dp)
-                        .scrollEndHaptic()
                         .imePadding(),
                     contentPadding = PaddingValues(
                         start = 12.dp,
@@ -200,15 +184,6 @@ fun SlimApp(vm: SlimViewModel) {
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "largeTitle") {
-                        Text(
-                            text = "Demu轻册",
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(start = 6.dp, top = 2.dp, bottom = 4.dp),
-                        )
-                    }
                     item(key = "status") {
                         StatusCard(
                             rootReady = vm.rootReady,
