@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.demu.slim.core.DeviceInfo
 import com.demu.slim.core.GalleryOps
 import com.demu.slim.core.RootShell
 import kotlinx.coroutines.CoroutineScope
@@ -40,8 +41,8 @@ class SlimViewModel(private val context: Context) {
         log(if (days <= 0) "· 时间门槛改为：不限" else "· 时间门槛改为：${days} 天前", BLUE)
     }
 
-    val deviceModel: String = "${Build.MANUFACTURER} ${Build.MODEL}"
-    val androidVersion: String = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+    val deviceModel: String = DeviceInfo.marketingModel()
+    val androidVersion: String = DeviceInfo.osName()
     var galleryVersion by mutableStateOf("读取中…")
         private set
 
