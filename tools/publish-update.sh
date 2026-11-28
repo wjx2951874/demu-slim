@@ -20,7 +20,9 @@ APK="$1"; CODE="$2"; NAME="$3"; shift 3
 SIZE=$(stat -c%s "$APK" 2>/dev/null || stat -f%z "$APK")
 SHA=$( (sha256sum "$APK" 2>/dev/null || shasum -a 256 "$APK") | awk '{print $1}')
 FNAME=$(basename "$APK")
-KEY="$PREFIX/$NAME/$FNAME"
+# 文件名转 ASCII，避免 CDN 上的中文 URL 编码坑
+SAFE=$(printf '%s' "$FNAME" | sed 's/云相册瘦身/DemuSlim/g' | tr ' ' '-')
+KEY="$PREFIX/$NAME/$SAFE"
 
 echo "→ 上传 APK ($SIZE 字节) 到 r2://$BUCKET/$KEY"
 curl -sS -X PUT -H "Authorization: Bearer $CFT" \
@@ -50,5 +52,5 @@ curl -sS -X PUT -H "Authorization: Bearer $CFT" \
 
 echo "✓ 已发布 $NAME ($CODE)"
 echo "  清单 https://dl.handemu.com/$PREFIX/update.json"
-echo "  安装 https://dl.handemu.com/$PREFIX/$KEY"
+echo "  安装 https://dl.handemu.com/$PREFIX/$PREFIX/$KEY"
 echo "  sha256 $SHA"

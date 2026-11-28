@@ -38,3 +38,16 @@ CI 在 `.github/workflows/build.yml`，push 到 main 自动出 APK。
 
 `keystore/demu-release.jks` + `keystore.properties` 一起提交在仓库里，CI 用同一把 key 签 release，
 所以之后的版本都能直接覆盖安装，不需要卸载。代价是这把 key 是公开的（私有仓库可自行换掉）。
+
+
+## 自动更新
+
+不用 GitHub Releases。清单与安装包都在 Cloudflare R2（`https://dl.handemu.com/demuslim/update.json`）。
+
+发布新版本：
+
+```bash
+tools/publish-update.sh dist/DemuSlim-<版本>-release.apk <versionCode> <versionName> "更新点1" "更新点2"
+```
+
+下载页：<https://dl.handemu.com/demuslim/index.html>
