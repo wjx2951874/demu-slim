@@ -53,7 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
+import com.handemu.slim.core.FanVerify
+import com.handemu.slim.core.FollowState
 import com.handemu.slim.core.GalleryOps
+import com.handemu.slim.core.Telemetry
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults

@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +30,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -98,11 +95,7 @@ fun ActivationScreen(
             ) {
                 if (notice.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
-                    Card(
-                        colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(
-                            color = MiuixTheme.colorScheme.errorContainer,
-                        ),
-                    ) {
+                    Card {
                         Text(text = notice, modifier = Modifier.padding(16.dp), fontSize = 14.sp, lineHeight = 20.sp)
                     }
                 }
@@ -151,9 +144,6 @@ fun ActivationScreen(
                         TextButton(
                             text = "去关注",
                             onClick = { uriHandler.openUri(Telemetry.COOLAPK_PROFILE) },
-                            minWidth = 72.dp,
-                            minHeight = 32.dp,
-                            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
                         )
                     }
                 }
@@ -164,10 +154,7 @@ fun ActivationScreen(
                     value = nickname,
                     onValueChange = { nickname = it.trimStart().take(24) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = "推荐填 UID",
-                    useLabelAsPlaceholder = true,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    label = "推荐填 UID，也可以填昵称",
                 )
                 Text(
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
@@ -258,7 +245,7 @@ fun ActivationScreen(
                         text = message,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
-                        color = MiuixTheme.colorScheme.error,
+                        color = androidx.compose.ui.graphics.Color(0xFFD03030),
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
