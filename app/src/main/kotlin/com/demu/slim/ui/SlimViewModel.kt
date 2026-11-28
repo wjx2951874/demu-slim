@@ -32,6 +32,22 @@ class SlimViewModel(private val context: Context) {
     var includeVideos by mutableStateOf(true)
     var includePhotos by mutableStateOf(false)
 
+    private val prefs = context.getSharedPreferences("demu_slim", Context.MODE_PRIVATE)
+
+    /** 功能介绍卡是否展开，收起状态会记住。 */
+    var introVisible by mutableStateOf(!prefs.getBoolean("intro_hidden", false))
+        private set
+
+    fun hideIntro() {
+        introVisible = false
+        prefs.edit().putBoolean("intro_hidden", true).apply()
+    }
+
+    fun showIntro() {
+        introVisible = true
+        prefs.edit().putBoolean("intro_hidden", false).apply()
+    }
+
     /** 只处理这么多天之前的媒体；0 表示不限。 */
     var minAgeDays by mutableStateOf(3)
         private set

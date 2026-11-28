@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.runtime.Composable
@@ -109,7 +111,17 @@ fun SlimApp(vm: SlimViewModel) {
                             onClick = { vm.refreshRoot(scope) },
                         )
                     }
-                    item(key = "explain") { ExplainCard() }
+                    if (vm.introVisible) {
+                        item(key = "explain") { ExplainCard(onClose = { vm.hideIntro() }) }
+                    } else {
+                        item(key = "explainToggle") {
+                            TextButton(
+                                text = "查看功能介绍",
+                                onClick = { vm.showIntro() },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                     item(key = "device") {
                         InfoCard(
                             deviceModel = vm.deviceModel,
@@ -325,26 +337,62 @@ private fun DialogLine(label: String, value: String) {
 }
 
 @Composable
-private fun ExplainCard() {
+private fun ExplainCard(onClose: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(text = "一键瘦身具体做什么", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            StepLine("1", "把相册数据库备份到 /sdcard/DemuSlim/backup")
-            StepLine("2", "挑出「云端已有备份」且「早于时间门槛」的视频和照片")
-            StepLine("3", "强制停止小米相册，把这些文件移到 /sdcard/DemuSlim/moved")
-            StepLine("4", "数据库里把本地路径置空，只留云端索引，和官方优化后的状态一致")
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "不会做的事",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-            )
-            StepLine("·", "不删除任何文件，移走的文件随时能还原")
-            StepLine("·", "不碰没有云端备份的媒体，怕以后下不回来")
-            StepLine("·", "不碰比时间门槛更新的媒体")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "介绍一下这个工具",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "收起",
+                    tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .clickable { onClose() },
+                )
+            }
+
+            SectionTitle("一键瘦身会做什么")
+            StepLine("1", "先把相册数据库备份到 /sdcard/DemuSlim/backup，出问题能退回来")
+            StepLine("2", "挑出满足两个条件的视频和图片：云端已经有备份、拍摄时间早于设定天数")
+            StepLine("3", "强制停止小米相册，把挑中的视频/图片移到 /sdcard/DemuSlim/moved")
+            StepLine("4", "数据库里把这些视频/图片的本地路径置空，只留云端索引——相册里照常能看到它们，本地空间就空出来了")
+
+            SectionTitle("每个按钮做什么")
+            StepLine("·", "一键瘦身：按上面四步处理，开始前会弹窗确认范围")
+            StepLine("·", "还原：把暂存区的视频/图片搬回原位置，数据库也恢复到第一次处理前")
+            StepLine("·", "清空暂存区：把 moved 里的视频/图片彻底删除，这一步不可恢复")
+            StepLine("·", "视频清单 / 照片清单：列出还占着本地的每一项，点任意一行直接用小米相册打开")
+            StepLine("·", "只处理多久之前的：视频和图片只有早于这个天数才会被处理")
+            StepLine("·", "包含视频 / 包含照片：决定这次处理哪一类，不勾选就完全不碰")
+
+            SectionTitle("不会做的事")
+            StepLine("·", "不删除任何视频或图片，移走的都能还原")
+            StepLine("·", "云端没有备份的视频或图片一律不动，避免以后下载不回来")
+            StepLine("·", "比设定天数更新的视频或图片不动")
+            StepLine("·", "处理那几秒相册会被强制停止，完事重新打开即可")
+
+            SectionTitle("条件")
+            StepLine("·", "需要 Root 权限；没有 Root 读不到相册数据库")
         }
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(top = 6.dp),
+        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+    )
 }
 
 @Composable
