@@ -38,6 +38,15 @@ class SlimViewModel(private val context: Context) {
     var introVisible by mutableStateOf(!prefs.getBoolean("intro_hidden", false))
         private set
 
+    /** 外观：0 跟随系统 / 1 浅色 / 2 深色 */
+    var appearance by mutableStateOf(prefs.getInt("appearance", 0).coerceIn(0, 2))
+        private set
+
+    fun pickAppearance(index: Int) {
+        appearance = index.coerceIn(0, 2)
+        prefs.edit().putInt("appearance", appearance).apply()
+    }
+
     fun hideIntro() {
         introVisible = false
         prefs.edit().putBoolean("intro_hidden", true).apply()

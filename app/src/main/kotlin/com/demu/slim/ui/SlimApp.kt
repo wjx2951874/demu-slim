@@ -1,5 +1,6 @@
 package com.demu.slim.ui
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,9 +48,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import com.demu.slim.core.GalleryOps
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -72,9 +76,24 @@ import java.util.Locale
 
 @Composable
 fun SlimApp(vm: SlimViewModel) {
+    val systemDark = isSystemInDarkTheme()
+    val dark = when (vm.appearance) {
+        1 -> false
+        2 -> true
+        else -> systemDark
+    }
     MiuixTheme(
-        colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
+        colors = if (dark) darkColorScheme() else lightColorScheme(),
     ) {
+        val view = LocalView.current
+        if (!view.isInEditMode) {
+            SideEffect {
+                val window = (view.context as? Activity)?.window ?: return@SideEffect
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            }
+        }
         val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
@@ -204,6 +223,12 @@ fun SlimApp(vm: SlimViewModel) {
                                 )
                             }
                         }
+                    }
+                    item(key = "appearance") {
+                        AppearanceCard(
+                            index = vm.appearance,
+                            onPick = { vm.pickAppearance(it) },
+                        )
                     }
                     item(key = "log") {
                         LogCard(
@@ -638,6 +663,21 @@ private fun OptionsCard(
                 summary = "照片多数已被官方优化过，一般不需要再处理",
             )
         }
+    }
+}
+
+private val APPEARANCE_OPTIONS = listOf("跟随系统", "浅色", "深色")
+
+@Composable
+private fun AppearanceCard(index: Int, onPick: (Int) -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        OverlayDropdownPreference(
+            items = APPEARANCE_OPTIONS,
+            selectedIndex = index.coerceIn(0, 2),
+            title = "外观",
+            summary = "浅色 / 深色 / 跟随系统",
+            onSelectedIndexChange = onPick,
+        )
     }
 }
 
