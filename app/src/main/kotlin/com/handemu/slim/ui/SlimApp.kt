@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -147,7 +151,7 @@ fun SlimApp(vm: SlimViewModel) {
                 controller.isAppearanceLightNavigationBars = !dark
             }
         }
-        val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+        val scrollBehavior = MiuixScrollBehavior()
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
         LaunchedEffect(Unit) { vm.refreshRoot(scope); vm.checkUpdate(scope) }
@@ -161,16 +165,21 @@ fun SlimApp(vm: SlimViewModel) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
-                TopAppBar(title = "Demu轻册", scrollBehavior = scrollBehavior)
+                TopAppBar(
+                    title = "Demu轻册",
+                    largeTitle = "Demu轻册",
+                    scrollBehavior = scrollBehavior,
+                )
             },
+            contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
         ) { paddingValues ->
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxHeight()
                         .widthIn(max = 640.dp)
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .scrollEndHaptic()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .imePadding(),
                     contentPadding = PaddingValues(
                         start = 12.dp,
@@ -633,7 +642,7 @@ private fun RootReadyCard(): StatusVisual = StatusVisual(
 private fun RootMissingCard(): StatusVisual = StatusVisual(
     background = if (isSystemInDarkTheme()) Color(0xFF3E2F1B) else Color(0xFFFFF0DB),
     title = "未获得 Root 权限",
-    summary = "请到 KernelSU / Magisk 管理器里给「云相册瘦身」打开 Root，再回来点这里重新检测",
+    summary = "请到 KernelSU / Magisk 管理器里给「Demu轻册」打开 Root，再回来点这里重新检测",
     icon = Icons.Rounded.RemoveCircleOutline,
     tint = Color(0xFFF5A623),
 )
