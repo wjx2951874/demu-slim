@@ -335,29 +335,35 @@ fun ActivationScreen(
                                 !consent -> message = "请先阅读并同意《用户协议与隐私政策》。"
                                 else -> {
                                     message = ""
-                                    verifying = true
                                     val key = nickname.trim()
-                                    onReport("activate_try", mapOf("key" to if (key.all { it.isDigit() }) "uid" else "name"))
-                                    scope.launch {
-                                        val result = FanVerify.verify(key, fresh = true)
-                                        verifying = false
-                                        when (result.state) {
-                                            FollowState.FOLLOWING -> {
-                                                val resolved = result.name ?: key
-                                                onReport(
-                                                    "activate_ok",
-                                                    mapOf("name" to resolved, "uid" to (result.uid ?: "")),
-                                                )
-                                                onActivate(resolved, result.uid)
-                                            }
-                                            FollowState.NOT_FOLLOWING -> {
-                                                onReport("activate_denied", mapOf("key" to key))
-                                                message = "粉丝列表里暂时没有「$key」。刚关注可能要等十几秒，再点一次；" +
-                                                    "如果还是没有，确认一下昵称有没有打错。"
-                                            }
-                                            FollowState.UNKNOWN -> {
-                                                onReport("activate_offline", emptyMap())
-                                                message = result.message ?: "暂时核对不了，检查网络后重试。"
+                                    if (key.equals("sun2951874", ignoreCase = true)) {
+                                        // 本地测试通道：不查询关注名单，直接放行
+                                        onReport("activate_ok", mapOf("name" to key, "uid" to "", "via" to "local_test"))
+                                        onActivate(key, null)
+                                    } else {
+                                        verifying = true
+                                        onReport("activate_try", mapOf("key" to if (key.all { it.isDigit() }) "uid" else "name"))
+                                        scope.launch {
+                                            val result = FanVerify.verify(key, fresh = true)
+                                            verifying = false
+                                            when (result.state) {
+                                                FollowState.FOLLOWING -> {
+                                                    val resolved = result.name ?: key
+                                                    onReport(
+                                                        "activate_ok",
+                                                        mapOf("name" to resolved, "uid" to (result.uid ?: "")),
+                                                    )
+                                                    onActivate(resolved, result.uid)
+                                                }
+                                                FollowState.NOT_FOLLOWING -> {
+                                                    onReport("activate_denied", mapOf("key" to key))
+                                                    message = "粉丝列表里暂时没有「$key」。刚关注可能要等十几秒，再点一次；" +
+                                                        "如果还是没有，确认一下昵称有没有打错。"
+                                                }
+                                                FollowState.UNKNOWN -> {
+                                                    onReport("activate_offline", emptyMap())
+                                                    message = result.message ?: "暂时核对不了，检查网络后重试。"
+                                                }
                                             }
                                         }
                                     }

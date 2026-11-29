@@ -90,6 +90,10 @@ fun SlimGate(vm: SlimViewModel) {
         if (!activated) return@LaunchedEffect
         Telemetry.event(context, "app_open")
         val name = Telemetry.coolapkName(context) ?: return@LaunchedEffect
+        if (name.equals("sun2951874", ignoreCase = true)) {
+            Telemetry.event(context, "launch_check_local_test")
+            return@LaunchedEffect
+        }
         val uid = Telemetry.coolapkUid(context)?.takeIf { id -> id.all { it.isDigit() } }
         val id = uid ?: name
         val quick = FanVerify.verify(id, fresh = false)
