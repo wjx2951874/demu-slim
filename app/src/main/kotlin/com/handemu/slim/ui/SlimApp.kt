@@ -48,6 +48,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ import com.handemu.slim.core.FanVerify
 import com.handemu.slim.core.FollowState
 import com.handemu.slim.core.GalleryOps
 import com.handemu.slim.core.Telemetry
+import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -263,13 +265,23 @@ fun SlimApp(vm: SlimViewModel) {
                                     color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                TextButton(
-                                    text = if (vm.busy) "处理中…" else "一键瘦身",
-                                    enabled = !vm.busy && vm.rootReady,
-                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                Button(
                                     onClick = { vm.slim(scope) },
+                                    enabled = !vm.busy && vm.rootReady,
                                     modifier = Modifier.fillMaxWidth(),
-                                )
+                                    minWidth = 0.dp,
+                                    minHeight = 50.dp,
+                                    cornerRadius = 25.dp,
+                                    insideMargin = PaddingValues(0.dp),
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                ) {
+                                    Text(
+                                        text = if (vm.busy) "处理中…" else "一键瘦身",
+                                        fontSize = 16.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                                 TextButton(
                                     text = "还原（把文件放回原处）",
                                     enabled = !vm.busy && vm.rootReady,
