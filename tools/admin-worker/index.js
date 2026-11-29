@@ -1,124 +1,212 @@
 const KEY = typeof ADMIN_KEY !== "undefined" ? ADMIN_KEY : "";
-const WINDOW = 40;
 const EV_LABEL = {
   app_open: "打开应用", activation_open: "打开激活页", activate_try: "尝试激活",
   activate_ok: "激活成功", activate_denied: "激活被拒", activate_offline: "激活核验失败",
   activate: "激活", agreement_accept: "同意协议", agreement_accepted: "已同意",
   agreement_declined: "拒绝协议", agreement_revoke: "撤回同意", agreement_revoked: "已撤回",
-  open_agreement: "阅读协议", slim_done: "瘦身完成", slim_failed: "瘦身失败",
-  restore_done: "还原完成", restore_failed: "还原失败", purge_done: "清空暂存区",
-  purge_failed: "清空失败", launch_check_ok: "启动核验通过", launch_check_revoked: "启动核验被撤",
-  launch_check_offline: "启动核验离线", launch_check_local_test: "本地测试"
+  open_agreement: "阅读协议", open_profile: "查看资料", slim_done: "瘦身完成",
+  slim_failed: "瘦身失败", restore_done: "还原完成", restore_failed: "还原失败",
+  purge_done: "清空暂存区", purge_failed: "清空失败", launch_check_ok: "启动核验通过",
+  launch_check_revoked: "启动核验被撤", launch_check_offline: "启动核验离线",
+  launch_check_local_test: "本地测试"
+};
+const FIELD_LABEL = {
+  market: "市场名称", device: "整机名称", model: "型号编号", brand: "品牌", product: "设备代号",
+  system: "系统版本", android: "Android", sdk: "API", patch: "安全补丁", soc: "芯片",
+  ram: "内存", screen: "屏幕", abi: "架构", locale: "语言", timezone: "时区",
+  kernel: "内核", fingerprint: "构建指纹", manager: "Root 方案", rootReady: "检测到 root",
+  shizuku: "Shizuku", emulator: "模拟器", installer: "安装来源", versionName: "应用版本",
+  versionCode: "版本代码", gallery: "相册版本", battery: "电量", charging: "充电中",
+  network: "网络", storageTotalMB: "存储总量(MB)", storageFreeMB: "可用存储(MB)",
+  ramTotalMB: "内存总量(MB)", ramFreeMB: "可用内存(MB)", firstInstall: "首次安装",
+  lastUpdate: "最近更新", uptimeMin: "开机时长(分)", ts: "上报时间", session: "会话",
+  coolapkName: "酷安昵称", coolapkUid: "酷安 UID", supported: "适配判定", board: "主板",
+  hardware: "硬件", bootloader: "Bootloader", buildId: "构建 ID", buildTags: "构建标签",
+  firstSeen: "首次出现", lastSeen: "最后活跃", events: "事件数", abis: "ABI 列表"
 };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-async function listKeys() {
+function fmtIso(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 19);
+}
+function ago(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return "刚刚";
+  if (m < 60) return m + " 分钟前";
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + " 小时前";
+  return Math.floor(h / 24) + " 天前";
+}
+function isSlim(app) { return app === "DemuLightAlbum" || app === "DemuSlim" || /slim|light/i.test(String(app || "")); }
+function activated(rec) { return !!(rec.coolapkName || rec.coolapkUid) || (rec.trail || []).some(t => t.event === "activate_ok" || t.event === "activate"); }
+function whoKey(d) {
+  if (d.coolapkName) return "n:" + d.coolapkName;
+  if (d.coolapkUid) return "u:" + d.coolapkUid;
+  return "d:" + d.id;
+}
+function slimTotals(rec) {
+  const hits = (rec.trail || []).filter(t => t.event === "slim_done");
+  const files = hits.reduce((n, t) => n + Number((t.extra || {}).pendingFiles || 0), 0);
+  const mb = hits.reduce((n, t) => n + Number((t.extra || {}).pendingMB || 0), 0);
+  return { count: hits.length, files, mb };
+}
+
+async function readDevices() {
   const names = [];
   let cursor;
-  for (let i = 0; i < 1; i++) {
-    const res = await EVENTS.list({ prefix: "ev:", limit: 1000, cursor });
+  for (let i = 0; i < 2; i++) {
+    const res = await EVENTS.list({ prefix: "dev:", limit: 1000, cursor });
     for (const k of res.keys) names.push(k.name);
     if (res.list_complete) break;
     cursor = res.cursor;
   }
-  return names.sort();
-}
-
-async function readValues(names) {
   const out = [];
-  for (let i = 0; i < names.length; i += 25) {
-    const chunk = names.slice(i, i + 25);
-    const got = await Promise.all(chunk.map(async (n) => {
-      try { const raw = await EVENTS.get(n); return raw ? { key: n, ...JSON.parse(raw) } : null; } catch (e) { return null; }
+  for (let i = 0; i < names.length; i += 8) {
+    const chunk = names.slice(i, i + 8);
+    const got = await Promise.all(chunk.map(async n => {
+      try { const raw = await EVENTS.get(n); return raw ? { id: n, ...JSON.parse(raw) } : null; } catch (e) { return null; }
     }));
-    for (const g of got) if (g && typeof g === "object") out.push(g);
+    for (const g of got) if (g) out.push(g);
   }
+  out.sort((a, b) => String(b.lastSeen || "").localeCompare(String(a.lastSeen || "")));
   return out;
 }
 
-function fmtTs(v, key) {
-  if (v.ts) return String(v.ts).replace("T", " ").slice(0, 19);
-  const m = key.match(/^ev:(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/);
-  return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : key;
-}
-
-function hhmmNow() {
-  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 19);
-}
-
-function within24(key) {
-  const m = key.match(/^ev:(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/);
-  if (!m) return false;
-  const t = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+08:00`);
-  return Number.isFinite(t) && Date.now() - 86400000 <= t;
-}
-
-function render(app, names, rows) {
-  const total = names.length;
-  const last24 = names.filter(within24).length;
-  const recent = names.slice(-WINDOW).reverse();
-  const sessions = new Map();
-  for (const r of rows) {
-    const s = r.session || r.key.slice(3, 11);
-    const cur = sessions.get(s) || { session: s, first: r, last: r, count: 0, device: r.device, version: r.versionName, name: r.coolapkName || r.coolapkUid || "", androidId: r.androidId || "", model: r.model || "" };
-    cur.count++;
-    if (r.key < cur.first.key) cur.first = r;
-    if (r.key >= cur.last.key) { cur.last = r; cur.device = r.device || cur.device; cur.version = r.versionName || cur.version; cur.name = r.coolapkName || r.coolapkUid || cur.name; cur.model = r.model || cur.model; }
-    sessions.set(s, cur);
+function peopleOf(list) {
+  const m = new Map();
+  for (const d of list) {
+    const k = whoKey(d);
+    const cur = m.get(k) || { key: k, memberIds: [], name: d.coolapkName || (d.coolapkUid ? "UID " + d.coolapkUid : ""), events: 0, lastSeen: "", firstSeen: "" };
+    cur.members = cur.members || [];
+    cur.members.push(d);
+    cur.events += Number(d.events || 0);
+    if (!cur.lastSeen || String(d.lastSeen || "") > cur.lastSeen) { cur.lastSeen = d.lastSeen || ""; cur.main = d; }
+    if (!cur.firstSeen || String(d.firstSeen || "") < cur.firstSeen) cur.firstSeen = d.firstSeen || "";
+    cur.name = cur.name || d.coolapkName || (d.coolapkUid ? "UID " + d.coolapkUid : "");
+    m.set(k, cur);
   }
-  const list = [...sessions.values()].sort((a, b) => a.last.key < b.last.key ? 1 : -1);
-  const devices = new Set(list.map(s => s.androidId || s.device));
-  const versions = {};
-  for (const r of rows) { const v = r.versionName || "?"; versions[v] = (versions[v] || 0) + 1; }
-  const versionStr = Object.entries(versions).sort((a, b) => b[1] - a[1]).map(([v, c]) => `${esc(v)} <span class="muted">×${c}</span>`).join(" · ") || "—";
-  const events = {};
-  for (const r of rows) { const e = r.event || "?"; events[e] = (events[e] || 0) + 1; }
-  const evStr = Object.entries(events).sort((a, b) => b[1] - a[1]).map(([e, c]) => `${esc(EV_LABEL[e] || e)} <span class="muted">×${c}</span>`).join(" · ") || "—";
-  const sessRows = list.slice(0, 60).map(s => `<tr><td><b>${esc(fmtTs(s.last, s.last.key))}</b><div class="muted">${esc(s.device || "-")}${s.model && !String(s.device || "").includes(s.model) ? " · " + esc(s.model) : ""}</div></td>
-    <td>${esc(s.version || "-")}<div class="muted">${esc(s.name || "未填")}</div></td>
-    <td>${esc(EV_LABEL[s.last.event] || s.last.event || "-")}<div class="muted">共 ${s.count} 条</div></td></tr>`).join("");
-  const evRows = rows.slice(-60).reverse().map(r => `<tr><td class="muted">${esc(fmtTs(r, r.key))}</td><td>${esc(EV_LABEL[r.event] || r.event || "-")}</td>
-    <td class="muted">${esc(r.versionName || "-")} · ${esc(r.session || "")}</td></tr>`).join("");
-  const tabs = [["all", "全部"], ["DemuLightAlbum", "Demu轻册"], ["ghost", "Demu提权"]].map(([k, label]) => {
-    const on = (k === "all" && !app) || k === app;
-    return `<a class="tab${on ? " on" : ""}" href="?k=${KEY}&app=${k}">${label}</a>`;
-  }).join("");
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
-<title>Demu轻册 · 后台</title><style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{--bg:#f4f5f8;--card:#fff;--text:#111114;--sub:#6b6b74;--line:#ebebf0;--blue:#3482ff}
-@media(prefers-color-scheme:dark){:root{--bg:#0f0f12;--card:#1a1a1f;--text:#f2f2f5;--sub:#9b9ba6;--line:#2a2a33;--blue:#4a8dff}}
-body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","MiSans",Roboto,sans-serif;padding:0 16px 40px;line-height:1.5}
-.wrap{max-width:720px;margin:0 auto}
+  return [...m.values()].map(x => { x.members.sort((a, b) => String(b.lastSeen || "").localeCompare(String(a.lastSeen || ""))); x.main = x.main || x.members[0]; return x; })
+    .sort((a, b) => String(b.lastSeen).localeCompare(String(a.lastSeen)));
+}
+
+function baseStyle() {
+  return `*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#f4f5f8;--card:#fff;--text:#111114;--sub:#6b6b74;--line:#ebebf0;--blue:#3482ff;--ok:#0f9d58;--warn:#c77700}
+@media(prefers-color-scheme:dark){:root{--bg:#0f0f12;--card:#1a1a1f;--text:#f2f2f5;--sub:#9b9ba6;--line:#2a2a33;--blue:#4a8dff;--ok:#4dd08a;--warn:#ffc86b}}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","MiSans",Roboto,sans-serif;padding:0 16px 44px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto}
 h1{font-size:30px;font-weight:800;margin:34px 0 4px;letter-spacing:-.5px}
-.sub{color:var(--sub);font-size:13px;margin-bottom:18px}
+.sub{color:var(--sub);font-size:13px;margin-bottom:16px}
 .tabs{display:flex;gap:8px;margin:0 0 14px}
 .tab{flex:1;text-align:center;padding:10px 0;border-radius:14px;background:var(--card);color:var(--sub);text-decoration:none;font-size:14px}
 .tab.on{background:var(--blue);color:#fff;font-weight:600}
-.card{background:var(--card);border-radius:22px;padding:18px;margin:12px 0;box-shadow:0 2px 12px rgba(17,17,20,.05)}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.kpi{padding:14px;border-radius:16px;background:rgba(52,130,255,.08)}
-.kpi b{display:block;font-size:26px;font-weight:800;letter-spacing:-.5px}
-.kpi span{font-size:12px;color:var(--sub)}
-h2{font-size:16px;margin:0 0 10px;font-weight:700}
-table{width:100%;border-collapse:collapse;font-size:13px}
-td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top}
-tr:last-child td{border-bottom:0}
-.muted{color:var(--sub);font-size:12px;font-weight:400}
-.note{font-size:12px;color:var(--sub);margin-top:8px;line-height:1.7}
-</style></head><body><div class="wrap">
-<h1>Demu轻册 · 后台</h1><div class="sub">直读 Cloudflare KV · 刷新即最新 · ${esc(hhmmNow())}（北京时间）</div>
+.card{background:var(--card);border-radius:20px;padding:16px;margin:10px 0;box-shadow:0 2px 12px rgba(17,17,20,.05);display:block;text-decoration:none;color:inherit}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.name{font-size:17px;font-weight:700;letter-spacing:-.2px}
+.badge{font-size:11px;padding:3px 8px;border-radius:9px;white-space:nowrap}
+.badge.ok{background:rgba(15,157,88,.12);color:var(--ok)}
+.badge.warn{background:rgba(199,119,0,.12);color:var(--warn)}
+.meta{color:var(--sub);font-size:12.5px;margin-top:5px}
+.kv{display:grid;grid-template-columns:34% 66%;font-size:13px;margin-top:6px}
+.kv div{padding:5px 0;border-bottom:1px solid var(--line);word-break:break-all}
+.kv div:nth-last-child(-n+2){border-bottom:0}
+.kv .k{color:var(--sub)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 14px 16px;border-left:2px solid var(--line);margin-left:4px}
+.tl li:last-child{border-left-color:transparent;padding-bottom:0}
+.tl .dot{position:absolute;left:-5px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.tl .t{color:var(--sub);font-size:12px}
+.tl .e{font-weight:600;font-size:14px}
+.tl .x{color:var(--sub);font-size:12px;margin-top:2px}
+.back{display:inline-block;margin:22px 0 0;color:var(--blue);text-decoration:none;font-size:14px}
+h2{font-size:15px;margin:0 0 10px;font-weight:700}
+h3{font-size:15px;margin:0 0 6px;font-weight:700}
+details{margin-top:8px}
+summary{color:var(--blue);font-size:13px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+.note{font-size:12px;color:var(--sub);margin-top:8px}
+.dev{background:rgba(52,130,255,.05);border-radius:16px;padding:14px;margin-top:10px}`
+}
+
+function renderList(who, tab) {
+  const tabs = [["all", "全部"], ["slim", "Demu轻册"], ["ghost", "Demu提权"]].map(([k, label]) =>
+    `<a class="tab${k === tab ? " on" : ""}" href="?k=${encodeURIComponent(KEY)}&tab=${k}">${label}</a>`).join("");
+  const cards = who.map(g => {
+    const d = g.main;
+    const title = g.name || d.market || d.device || d.model || d.id.replace("dev:", "");
+    const act = activated(d) || g.members.some(activated);
+    const last = (d.trail || [])[d.trail.length - 1];
+    return `<a class="card" href="?k=${encodeURIComponent(KEY)}&who=${encodeURIComponent(g.key)}">
+      <div class="row"><div><div class="name">${esc(title)}</div>
+      <div class="meta">${esc(d.market || d.device || "")}${g.members.length > 1 ? " · " + g.members.length + " 台设备" : ""} · ${d.versionName ? "v" + esc(d.versionName) : ""}</div></div>
+      <div class="badge ${act ? "ok" : "warn"}">${act ? "已激活" : "未激活"}</div></div>
+      <div class="meta">${esc(isSlim(d.app) ? "Demu轻册" : "Demu提权")} · ${esc(d.system || d.android || "")}</div>
+      <div class="meta">最后活跃 ${esc(fmtIso(g.lastSeen))}（${esc(ago(g.lastSeen))}）· 共 ${g.events} 条 · 最近 ${esc(EV_LABEL[last && last.event] || (last && last.event) || "-")}</div>
+    </a>`;
+  }).join("");
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Demu轻册 · 后台</title>
+<style>${baseStyle()}</style></head><body><div class="wrap">
+<h1>Demu轻册 · 后台</h1><div class="sub">设备档案直读 KV · 刷新即最新 · ${esc(fmtIso(new Date().toISOString()))}（北京时间）</div>
 <div class="tabs">${tabs}</div>
-<div class="card"><div class="grid">
-<div class="kpi"><b>${devices.size}</b><span>设备数（近 ${Math.min(WINDOW, total)} 条内）</span></div>
-<div class="kpi"><b>${list.length}</b><span>使用会话（同上）</span></div>
-<div class="kpi"><b>${last24}</b><span>近 24 小时事件</span></div>
-<div class="kpi"><b>${total}</b><span>窗口内事件</span></div>
-</div><div class="note">版本分布（近 ${Math.min(WINDOW, total)} 条）：${versionStr}<br>动作分布：${evStr}</div></div>
-<div class="card"><h2>最近会话</h2><table>${sessRows || '<tr><td class="muted">暂无记录</td></tr>'}</table></div>
-<div class="card"><h2>最近事件</h2><table>${evRows || '<tr><td class="muted">暂无记录</td></tr>'}</table></div>
-<div class="note">数据来自设备即时上报，不做后台采集，仅用于激活核对与使用统计。</div>
+${cards || '<div class="card"><div class="meta">这个分类下还没有记录</div></div>'}
+<div class="note">共 ${who.length} 人 / ${who.reduce((n, g) => n + g.members.length, 0)} 台设备。点任意一条看这个人的全部设备与操作时间线。</div>
+</div></body></html>`;
+}
+
+function deviceBlock(d) {
+  const skip = new Set(["trail", "id", "firstSeen", "lastSeen", "events"]);
+  const kv = Object.keys(d).filter(k => !skip.has(k) && d[k] !== "" && d[k] !== null && d[k] !== undefined && typeof d[k] !== "object")
+    .map(k => `<div class="k">${esc(FIELD_LABEL[k] || k)}</div><div>${esc(d[k])}</div>`).join("");
+  const slim = slimTotals(d);
+  const trail = (d.trail || []).slice().reverse();
+  const li = (t) => {
+    const x = t.extra || {};
+    const parts = [];
+    if (x.videos === "true") parts.push("含视频");
+    if (x.photos === "true") parts.push("含照片");
+    if (x.days !== undefined) parts.push("门槛 " + (x.days === "0" ? "不限" : x.days + " 天"));
+    if (x.pendingFiles) parts.push("移走 " + x.pendingFiles + " 个");
+    if (x.pendingMB) parts.push(x.pendingMB + " MB");
+    if (x.sec) parts.push(x.sec + " 秒");
+    if (x.detail) parts.push(String(x.detail));
+    return `<li><span class="dot"></span><div class="t">${esc(fmtIso(t.at))}</div>
+      <div class="e">${esc(EV_LABEL[t.event] || t.event || "-")}</div>
+      ${parts.length ? `<div class="x">${esc(parts.join(" · "))}</div>` : ""}</li>`;
+  };
+  const first = trail.slice(0, 8).map(li).join("");
+  const rest = trail.slice(8).map(li).join("");
+  return `<div class="dev">
+    <h3>${esc(d.market || d.device || d.model || d.id)}</h3>
+    <div class="meta">${esc(d.system || d.android || "")}${d.rootReady || d.manager ? " · root " + esc(d.manager || "已检测") : ""}${d.versionName ? " · v" + esc(d.versionName) : ""}</div>
+    <div class="meta">首次 ${esc(fmtIso(d.firstSeen))} · 最后 ${esc(fmtIso(d.lastSeen))}（${esc(ago(d.lastSeen))}）· ${d.events || 0} 条 · 瘦身 ${slim.count} 次${slim.count ? `，${slim.files} 个 / ${slim.mb.toFixed(0)} MB` : ""}</div>
+    <details><summary>设备信息（${Object.keys(d).filter(k => !skip.has(k) && typeof d[k] !== "object" && d[k] !== "").length} 项）</summary><div class="kv">${kv}</div></details>
+    <details open><summary>操作时间线（${trail.length} 条）</summary><ul class="tl">${first || '<li><span class="dot"></span><div class="e">暂无记录</div></li>'}</ul>
+    ${rest ? `<details><summary>展开更早的 ${trail.length - 8} 条</summary><ul class="tl">${rest}</ul></details>` : ""}</details>
+  </div>`;
+}
+
+function renderWho(g) {
+  const title = g.name || g.main.market || g.main.device || g.main.model || "未知设备";
+  const totalSlim = g.members.reduce((acc, d) => { const s = slimTotals(d); acc.count += s.count; acc.files += s.files; acc.mb += s.mb; return acc; }, { count: 0, files: 0, mb: 0 });
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>${esc(title)} · Demu轻册</title>
+<style>${baseStyle()}</style></head><body><div class="wrap">
+<h1>${esc(title)}</h1>
+<div class="sub">${g.members.some(activated) ? "已激活" : "未激活"} · ${g.members.length} 台设备 · 共 ${g.events} 条记录</div>
+<div class="card"><h2>概览</h2><div class="kv">
+<div class="k">首次出现</div><div>${esc(fmtIso(g.firstSeen))}</div>
+<div class="k">最后活跃</div><div>${esc(fmtIso(g.lastSeen))}（${esc(ago(g.lastSeen))}）</div>
+<div class="k">瘦身合计</div><div>${totalSlim.count} 次${totalSlim.count ? `，${totalSlim.files} 个 / ${totalSlim.mb.toFixed(0)} MB` : ""}</div>
+<div class="k">档案键</div><div>${esc(g.key)}</div>
+</div></div>
+${g.members.map(deviceBlock).join("")}
+<a class="back" href="?k=${encodeURIComponent(KEY)}">← 返回列表</a>
 </div></body></html>`;
 }
 
@@ -131,31 +219,15 @@ async function handle(req) {
   if (k !== KEY) {
     return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,sans-serif;padding:40px 20px"><h2>需要口令</h2><form><input name="k" placeholder="访问口令" style="padding:12px;font-size:16px;border-radius:12px;border:1px solid #ddd;width:100%;max-width:320px"><button style="margin-top:12px;padding:12px 20px;font-size:16px;border:0;border-radius:12px;background:#3482ff;color:#fff">进入</button></form></body>`, { status: 401, headers: { "content-type": "text/html;charset=utf-8", "x-robots-tag": "noindex" } });
   }
-  if (url.searchParams.get("diag") === "1") {
-    const t0 = Date.now();
-    const one = await EVENTS.get("user:4112338");
-    const ls = await EVENTS.list({ prefix: "ev:", limit: 100 });
-    return new Response(JSON.stringify({ ok: true, ms: Date.now() - t0, one: one ? one.slice(0, 80) : null, keys: ls.keys.length, complete: ls.list_complete }), { headers: { "content-type": "application/json" } });
+  const devices = await readDevices();
+  const who = peopleOf(devices);
+  const whoParam = url.searchParams.get("who");
+  if (whoParam) {
+    const g = who.find(x => x.key === whoParam);
+    if (!g) return new Response("没有这条记录", { status: 404, headers: { "content-type": "text/plain;charset=utf-8" } });
+    if (url.searchParams.get("format") === "json") return Response.json(g, { headers: { "x-robots-tag": "noindex" } });
+    return new Response(renderWho(g), { headers: { "content-type": "text/html;charset=utf-8", "x-robots-tag": "noindex", "cache-control": "no-store" } });
   }
-  const all = await listKeys();
-  const app = url.searchParams.get("app") || "";
-  let names = all;
-  let rows = [];
-  if (app === "DemuLightAlbum" || app === "ghost") {
-    const recentNames = all.slice(-150);
-    const vals = await readValues(recentNames);
-    rows = app === "DemuLightAlbum" ? vals.filter(r => r.app === "DemuLightAlbum") : vals.filter(r => !r.app);
-    const matched = new Set(rows.map(r => r.key));
-    names = all.filter(n => matched.has(n)) .length ? recentNames.filter(n => matched.has(n)) : [];
-    if (app === "ghost") names = recentNames.filter(n => !vals.find(v => v.key === n && v.app));
-    names = app === "DemuLightAlbum" ? recentNames.filter(n => rows.some(r => r.key === n)) : recentNames.filter(n => { const v = vals.find(x => x.key === n); return v ? !v.app : true; });
-  } else {
-    const recentNames = all.slice(-150);
-    rows = await readValues(recentNames);
-    names = all;
-  }
-  if (url.searchParams.get("format") === "json") {
-    return Response.json({ ok: true, app: app || "all", events: names.length, recent: rows.slice(-60).reverse() }, { headers: { "x-robots-tag": "noindex" } });
-  }
-  return new Response(render(app, names, rows), { headers: { "content-type": "text/html;charset=utf-8", "x-robots-tag": "noindex", "cache-control": "no-store", "set-cookie": `k=${KEY}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax` } });
+  if (url.searchParams.get("format") === "json") return Response.json({ ok: true, count: who.length, people: who }, { headers: { "x-robots-tag": "noindex" } });
+  return new Response(renderList(who, url.searchParams.get("tab") || "all"), { headers: { "content-type": "text/html;charset=utf-8", "x-robots-tag": "noindex", "cache-control": "no-store", "set-cookie": `k=${encodeURIComponent(KEY)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax` } });
 }
