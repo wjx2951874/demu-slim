@@ -29,7 +29,7 @@ object Telemetry {
     private const val KEY_AGREED = "agreement_version"
     private const val KEY_AGREED_AT = "agreement_at"
 
-    const val AGREEMENT_VERSION = "1.3"
+    const val AGREEMENT_VERSION = "1.4"
     const val AGREEMENT_DATE = "2026-11-29"
 
     /** 一个进程一个 id，方便把反馈对到一次会话。 */
