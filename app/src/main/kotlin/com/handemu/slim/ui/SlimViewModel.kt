@@ -298,8 +298,20 @@ class SlimViewModel(private val context: Context) {
     }
 
     fun slim(scope: CoroutineScope) {
-        if (busy) return
+        if (busy) {
+            log("· 上一轮还没结束，稍等一下", AMBER)
+            return
+        }
+        if (!rootReady) {
+            log("✗ 还没有 root 权限，先到 KernelSU / Magisk 里授权，再点一次重新检测", RED)
+            return
+        }
         busy = true
+        log(
+            "开始瘦身：${if (includeVideos) "视频 " else ""}${if (includePhotos) "照片 " else ""}｜" +
+                (if (minAgeDays <= 0) "时间不限" else "${minAgeDays} 天前"),
+            BLUE,
+        )
         val start = System.currentTimeMillis()
         scope.launch {
             val ok = withContext(Dispatchers.IO) {

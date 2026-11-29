@@ -267,7 +267,7 @@ fun SlimApp(vm: SlimViewModel) {
                                     text = if (vm.busy) "处理中…" else "一键瘦身",
                                     enabled = !vm.busy && vm.rootReady,
                                     colors = ButtonDefaults.textButtonColorsPrimary(),
-                                    onClick = { pending = "slim" },
+                                    onClick = { vm.slim(scope) },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 TextButton(
@@ -341,35 +341,6 @@ fun SlimApp(vm: SlimViewModel) {
             onSkip = { vm.skipUpdate() },
             onStart = { vm.startUpdate(scope) },
         )
-
-        ConfirmDialog(
-            show = pending == "slim",
-            title = "开始瘦身？",
-            summary = "会按下面的范围处理，文件只会被移走，不会删除。",
-            confirmText = "开始",
-            onDismiss = { pending = null },
-            onConfirm = { vm.slim(scope) },
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (vm.includeVideos) {
-                    DialogLine("视频", "${vm.stats.videoSyncedCount} 个 · ${format(vm.stats.videoSyncedBytes)}")
-                }
-                if (vm.includePhotos) {
-                    DialogLine("照片", "${vm.stats.photoSyncedCount} 个 · ${format(vm.stats.photoSyncedBytes)}")
-                }
-                DialogLine(
-                    "时间门槛",
-                    if (vm.minAgeDays <= 0) "不限" else "${vm.minAgeDays} 天前（更新的不动）",
-                )
-                DialogLine("暂存位置", "/sdcard/DemuSlim/moved")
-                Text(
-                    text = "处理期间会强制停止小米相册，处理完再打开就行。",
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 10.dp),
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                )
-            }
-        }
 
         ConfirmDialog(
             show = pending == "restore",
