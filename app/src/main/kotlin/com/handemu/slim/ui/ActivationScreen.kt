@@ -244,7 +244,7 @@ fun ActivationScreen(
                 )
                 Text(
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                    text = "10 分钟内最多校验两次，超限请等 10 分钟后再试。提交前请确认昵称或 UID 填写无误。",
+                    text = "10 分钟内最多校验两次，超限请等 10 分钟后再试。提交前请确认酷安昵称或 UID 填写无误。",
                     fontSize = 12.5.sp,
                     color = MiuixTheme.colorScheme.onBackgroundVariant,
                 )
@@ -353,7 +353,7 @@ fun ActivationScreen(
                         onClick = {
                             if (verifying) return@Button
                             when {
-                                nickname.trim().isEmpty() -> message = "昵称不能为空。"
+                                nickname.trim().isEmpty() -> message = "酷安昵称或 UID 不能为空。"
                                 !consent -> message = "请先阅读并同意《用户协议与隐私政策》。"
                                 else -> {
                                     message = ""
@@ -379,8 +379,8 @@ fun ActivationScreen(
                                                 }
                                                 FollowState.NOT_FOLLOWING -> {
                                                     onReport("activate_denied", mapOf("key" to key))
-                                                    message = "粉丝列表里暂时没有「$key」。刚关注可能要等十几秒，再点一次；" +
-                                                        "如果还是没有，确认一下昵称有没有打错。"
+                                                    message = "关注列表里暂时没有「$key」。刚关注可能要等十几秒，再点一次；" +
+                                                        "如果还是没有，确认一下填的酷安昵称或 UID 有没有打错。"
                                                 }
                                                 FollowState.UNKNOWN -> {
                                                     onReport("activate_offline", emptyMap())
