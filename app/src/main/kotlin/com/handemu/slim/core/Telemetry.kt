@@ -51,6 +51,12 @@ object Telemetry {
         event(context, "agreement_accept", mapOf("version" to AGREEMENT_VERSION))
     }
 
+    /** 撤回同意：清掉本地记录，之后要重新读协议才能继续。 */
+    fun clearAgreement(context: Context) {
+        prefs(context).edit().remove(KEY_AGREED).remove(KEY_AGREED_AT).apply()
+        event(context, "agreement_revoke")
+    }
+
     fun coolapkName(context: Context): String? =
         prefs(context).getString(KEY_NAME, null)?.takeIf { it.isNotBlank() }
 

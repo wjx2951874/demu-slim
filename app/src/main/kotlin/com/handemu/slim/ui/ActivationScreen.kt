@@ -127,7 +127,9 @@ fun ActivationScreen(
                 Card {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) {
                         Text(
-                            text = "这个工具会用 root 直接改相册的数据库，把已经同步到云端的视频从本地挪走。" +
+                            text = "这个工具会用 root 直接改小米相册的数据库，把已经同步到云端的视频从本地挪走、" +
+                                "本地只留一条索引。它模拟的就是官方「优化储存空间」里「只保留云端、删除本地」的终态，" +
+                                "只是官方目前一步只处理照片、视频不在范围，所以这里用改数据库字段的方式达到同样的状态。" +
                                 "要求先激活，是希望把工具交到看得懂风险、愿意为自己设备负责的人手里，" +
                                 "同时挡掉那些不清楚后果、只想随手试一下，或者拿去批量转发、倒卖和滥用的人。",
                             fontSize = 14.sp,
@@ -293,7 +295,7 @@ fun ActivationScreen(
                             )
                             if (consent) {
                                 Text(
-                                    text = "已同意 · v${Telemetry.AGREEMENT_VERSION}（${Telemetry.AGREEMENT_DATE}）",
+                                    text = "已同意",
                                     fontSize = 12.sp,
                                     color = MiuixTheme.colorScheme.onBackgroundVariant,
                                     modifier = Modifier.padding(top = 2.dp),
@@ -372,7 +374,7 @@ fun ActivationScreen(
         WindowDialog(
             show = showAgreement,
             title = "用户协议与隐私政策",
-            summary = "版本 ${Telemetry.AGREEMENT_VERSION} · 生效 ${Telemetry.AGREEMENT_DATE}",
+            summary = "阅读后点同意，才算完成授权",
             onDismissRequest = { showAgreement = false },
         ) {
             Column(
@@ -401,7 +403,12 @@ fun ActivationScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Button(
-                    onClick = { showAgreement = false },
+                    onClick = {
+                        consent = false
+                        Telemetry.clearAgreement(context)
+                        showAgreement = false
+                        onReport("agreement_declined", emptyMap())
+                    },
                     modifier = Modifier.weight(1f),
                     minWidth = 0.dp,
                     minHeight = 46.dp,
@@ -466,7 +473,9 @@ internal object AgreementText {
     val sections: List<Pair<String, String>> = listOf(
         "一、这是什么" to
             "Demu轻册（下面叫“本应用”）是一个本地工具：它读取小米相册（com.miui.gallery）的数据库，把已经同步到云端的视频从手机本地移走，" +
-            "本地只留一条索引记录，原文件先放进手机上的暂存目录。它对应的是官方“优化储存空间”里“只保留云端、删除本地”的终态——" +
+            "本地只留一条索引记录，原文件先放进手机上的暂存目录。" +
+            "这个做法模仿的就是小米相册官方「优化储存空间」里「只保留云端、删除本地」的终态，" +
+            "不是自创的清理方式，也不是脚本批量删文件——" +
             "官方现在只压照片，视频不在范围，所以这里用改数据库字段的方式把视频的本地副本摘掉。" +
             "它不改云端、不删云端、不做压缩转码，也不碰照片。首次打开要先激活，激活通过才能用；" +
             "这份协议说明激活时会做什么、会记录哪些信息，以及你需要知道的风险。" +

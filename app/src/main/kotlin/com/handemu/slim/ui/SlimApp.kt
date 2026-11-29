@@ -466,6 +466,13 @@ private fun ExplainCard(onClose: () -> Unit) {
                 )
             }
 
+            Text(
+                text = "它做的事就是小米相册官方「优化储存空间」的终态：只保留云端、本地留一条索引。" +
+                    "官方目前一步只处理照片，视频不在范围，这里用同样的终态把视频也处理掉，不是脚本批量删文件。",
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            )
             SectionTitle("一键瘦身会做什么")
             StepLine("1", "先把相册数据库备份到 /sdcard/DemuSlim/backup，出问题能退回来")
             StepLine("2", "挑出满足两个条件的视频和图片：云端已经有备份、拍摄时间早于设定天数")
