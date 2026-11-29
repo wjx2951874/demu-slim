@@ -176,7 +176,7 @@ object Telemetry {
             val self = pm.getPackageInfo(context.packageName, 0)
             put("firstInstall", day(self.firstInstallTime))
             put("lastUpdate", day(self.lastUpdateTime))
-            put("installer", self.installerPackageName ?: "unknown")
+            put("installer", runCatching { pm.getInstallSourceInfo(context.packageName).installingPackageName }.getOrNull() ?: "unknown")
             put("gallery", pm.getPackageInfo("com.miui.gallery", 0).versionName ?: "")
         }
         put("rootReady", listOf("/system/bin/su", "/system/xbin/su", "/sbin/su")
