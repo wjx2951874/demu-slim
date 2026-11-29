@@ -71,6 +71,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -167,6 +168,7 @@ fun SlimApp(vm: SlimViewModel) {
 
         // null / "slim" / "restore" / "purge"
         var pending by remember { mutableStateOf<String?>(null) }
+        var hint by remember { mutableStateOf("") }
         // 日志默认只留一行，开始处理时自动展开
         var logExpanded by remember { mutableStateOf(false) }
         LaunchedEffect(vm.busy) { if (vm.busy) logExpanded = true }
@@ -266,7 +268,7 @@ fun SlimApp(vm: SlimViewModel) {
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Button(
-                                    onClick = { vm.slim(scope) },
+                                    onClick = { pending = "slim" },
                                     enabled = !vm.busy && vm.rootReady,
                                     modifier = Modifier.fillMaxWidth(),
                                     minWidth = 0.dp,
@@ -290,8 +292,14 @@ fun SlimApp(vm: SlimViewModel) {
                                 )
                                 TextButton(
                                     text = "清空暂存区（彻底删除）",
-                                    enabled = !vm.busy && vm.rootReady && vm.stats.pendingFiles > 0,
-                                    onClick = { pending = "purge" },
+                                    enabled = !vm.busy && vm.rootReady,
+                                    onClick = {
+                                        if (vm.stats.pendingFiles <= 0) {
+                                            hint = "暂存区现在是空的，没有可清空的文件。先做一次瘦身，再回来清空。"
+                                        } else {
+                                            pending = "purge"
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -355,6 +363,35 @@ fun SlimApp(vm: SlimViewModel) {
         )
 
         ConfirmDialog(
+            show = pending == "slim",
+            title = "开始瘦身？",
+            summary = "会按下面的范围处理，文件只会被移走，不会删除，随时可以还原。",
+            confirmText = "开始",
+            onDismiss = { pending = null },
+            onConfirm = { vm.slim(scope) },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (vm.includeVideos) {
+                    DialogLine("视频", "${vm.stats.videoSyncedCount} 个 · ${format(vm.stats.videoSyncedBytes)}")
+                }
+                if (vm.includePhotos) {
+                    DialogLine("照片", "${vm.stats.photoSyncedCount} 个 · ${format(vm.stats.photoSyncedBytes)}")
+                }
+                DialogLine(
+                    "时间门槛",
+                    if (vm.minAgeDays <= 0) "不限" else "${vm.minAgeDays} 天前（更新的不动）",
+                )
+                DialogLine("暂存位置", "/sdcard/DemuSlim/moved")
+                Text(
+                    text = "处理期间会强制停止小米相册，处理完再打开就行。",
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 10.dp),
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
+            }
+        }
+
+        ConfirmDialog(
             show = pending == "restore",
             title = "还原？",
             summary = "把暂存区里的文件搬回原位置，并把数据库恢复到第一次处理前的备份。",
@@ -375,6 +412,32 @@ fun SlimApp(vm: SlimViewModel) {
         ) {
             DialogLine("将删除", "${vm.stats.pendingFiles} 个 · ${format(vm.stats.pendingBytes)}")
         }
+
+        if (hint.isNotEmpty()) {
+            WindowDialog(
+                show = true,
+                title = "提示",
+                summary = hint,
+                onDismissRequest = { hint = "" },
+            ) {
+                Button(
+                    onClick = { hint = "" },
+                    modifier = Modifier.fillMaxWidth(),
+                    minWidth = 0.dp,
+                    minHeight = 46.dp,
+                    cornerRadius = 23.dp,
+                    insideMargin = PaddingValues(0.dp),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(
+                        text = "知道了",
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -389,7 +452,7 @@ private fun ConfirmDialog(
     onConfirm: () -> Unit,
     detail: @Composable () -> Unit = {},
 ) {
-    OverlayDialog(
+    WindowDialog(
         show = show,
         title = title,
         summary = summary,
@@ -401,17 +464,37 @@ private fun ConfirmDialog(
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextButton(
-                    text = "取消",
+                Button(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = confirmText,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    onClick = { onDismiss(); onConfirm() },
+                    minWidth = 0.dp,
+                    minHeight = 46.dp,
+                    cornerRadius = 23.dp,
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    Text(
+                        text = "取消",
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Button(
+                    onClick = { onConfirm(); onDismiss() },
                     modifier = Modifier.weight(1f),
-                )
+                    minWidth = 0.dp,
+                    minHeight = 46.dp,
+                    cornerRadius = 23.dp,
+                    insideMargin = PaddingValues(0.dp),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(
+                        text = confirmText,
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
