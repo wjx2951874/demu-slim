@@ -52,5 +52,5 @@ curl -sS -X PUT -H "Authorization: Bearer $CFT" \
 
 echo "✓ 已发布 $NAME ($CODE)"
 echo "  清单 https://dl.handemu.com/$PREFIX/update.json"
-echo "  安装 https://dl.handemu.com/$PREFIX/$PREFIX/$KEY"
+echo "  安装 https://dl.handemu.com/$KEY"
 echo "  sha256 $SHA"
