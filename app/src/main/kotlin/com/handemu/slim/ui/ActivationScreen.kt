@@ -1,5 +1,6 @@
 package com.handemu.slim.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -65,8 +68,8 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 fun ActivationScreen(
     device: String,
     android: String,
-    versionName: String,
-    versionCode: Int,
+    galleryVersion: String = "读取中…",
+    rootReady: Boolean = false,
     initialNickname: String = "",
     notice: String = "",
     onActivate: (nickname: String, uid: String?) -> Unit,
@@ -122,7 +125,16 @@ fun ActivationScreen(
                     }
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
+                SectionLabel("本机")
+                DeviceSummary(
+                    device = device,
+                    android = android,
+                    galleryVersion = galleryVersion,
+                    rootReady = rootReady,
+                )
+
+                Spacer(Modifier.height(10.dp))
                 SectionLabel("为什么要求激活")
                 Card {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) {
@@ -306,16 +318,6 @@ fun ActivationScreen(
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
-                SectionLabel("本机信息")
-                Card {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        InfoRow("机型", device)
-                        InfoRow("系统", android)
-                        InfoRow("版本", "$versionName ($versionCode)")
-                    }
-                }
-
                 if (message.isNotEmpty()) {
                     Text(
                         modifier = Modifier.padding(vertical = 10.dp),
@@ -372,7 +374,7 @@ fun ActivationScreen(
                             }
                         },
                     ) {
-                        Text(text = if (verifying) "正在核对粉丝列表…" else "进入 Demu轻册", fontSize = 16.sp)
+                        Text(text = if (verifying) "正在核对粉丝列表…" else "激活并进入", fontSize = 16.sp)
                     }
                 }
             }
@@ -470,6 +472,45 @@ private fun SectionLabel(text: String) {
         color = MiuixTheme.colorScheme.onBackgroundVariant,
         modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp),
     )
+}
+
+@Composable
+private fun DeviceSummary(
+    device: String,
+    android: String,
+    galleryVersion: String,
+    rootReady: Boolean,
+) {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(text = device, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "$android · 相册 $galleryVersion",
+                    fontSize = 12.5.sp,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }
+            val fg = if (rootReady) Color(0xFF2E7D32) else Color(0xFFB3261E)
+            val bg = if (rootReady) Color(0x1F2E7D32) else Color(0x1FB3261E)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(bg)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(if (rootReady) "Root 已就绪" else "未检测到 Root", fontSize = 12.sp, color = fg)
+            }
+        }
+        Text(
+            text = "需要 Root 或临时 Root 权限；没有 root，读不到小米相册的数据库。",
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
+            modifier = Modifier.padding(top = 9.dp),
+        )
+    }
 }
 
 @Composable

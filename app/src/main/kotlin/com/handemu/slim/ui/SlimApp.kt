@@ -1,6 +1,7 @@
 package com.handemu.slim.ui
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -115,11 +116,15 @@ fun SlimGate(vm: SlimViewModel) {
     if (activated) {
         SlimApp(vm)
     } else {
+        LaunchedEffect(Unit) { vm.refreshRoot(this) }
         ActivationScreen(
-            device = Telemetry.deviceLabel(),
-            android = Telemetry.androidLabel(),
-            versionName = vm.versionName,
-            versionCode = com.handemu.slim.BuildConfig.VERSION_CODE,
+            device = vm.deviceModel.let { model ->
+                val code = Build.DEVICE
+                if (code.isNotBlank() && !model.contains(code, ignoreCase = true)) "$model · $code" else model
+            },
+            android = vm.androidVersion,
+            galleryVersion = vm.galleryVersion,
+            rootReady = vm.rootReady,
             initialNickname = Telemetry.coolapkName(context).orEmpty(),
             notice = notice,
             onActivate = { nickname, uid ->
@@ -205,13 +210,6 @@ fun SlimApp(vm: SlimViewModel) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                    }
-                    item(key = "device") {
-                        InfoCard(
-                            deviceModel = vm.deviceModel,
-                            androidVersion = vm.androidVersion,
-                            galleryVersion = vm.galleryVersion,
-                        )
                     }
                     item(key = "scope") {
                         ScopeCard(
@@ -656,25 +654,6 @@ private fun RootMissingCard(): StatusVisual = StatusVisual(
 )
 
 @Composable
-private fun InfoCard(
-    deviceModel: String,
-    androidVersion: String,
-    galleryVersion: String,
-) {
-    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-        SelectionContainer {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                InfoItem(title = "设备", value = deviceModel)
-                InfoItem(title = "系统", value = androidVersion)
-                InfoItem(title = "相册版本", value = galleryVersion)
-            }
-        }
-    }
-}
-
 @Composable
 private fun InfoItem(title: String, value: String) {
     Column {
