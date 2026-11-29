@@ -654,7 +654,6 @@ private fun RootMissingCard(): StatusVisual = StatusVisual(
 )
 
 @Composable
-@Composable
 private fun InfoItem(title: String, value: String) {
     Column {
         Text(
