@@ -319,12 +319,29 @@ fun ActivationScreen(
                 }
 
                 if (message.isNotEmpty()) {
-                    Text(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        text = message,
-                        fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.error,
-                    )
+                    WindowDialog(
+                        show = true,
+                        title = "提示",
+                        summary = message,
+                        onDismissRequest = { message = "" },
+                    ) {
+                        Button(
+                            onClick = { message = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            minWidth = 0.dp,
+                            minHeight = 46.dp,
+                            cornerRadius = 23.dp,
+                            insideMargin = PaddingValues(0.dp),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text(
+                                text = "知道了",
+                                fontSize = 15.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
 
                 Box(Modifier.padding(vertical = 14.dp).fillMaxWidth()) {

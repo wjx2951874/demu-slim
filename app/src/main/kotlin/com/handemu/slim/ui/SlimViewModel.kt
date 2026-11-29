@@ -193,7 +193,7 @@ class SlimViewModel(private val context: Context) {
         const val COOLAPK_USER = "翰德姆"
         const val COOLAPK_UID = "4112338"
         const val GREEN = 0xFF5FD68A.toInt()
-        const val RED = 0xFFFF6B6B.toInt()
+        const val RED = 0xFFD97706.toInt()
         const val AMBER = 0xFFFFC94D.toInt()
         const val BLUE = 0xFF60A5FA.toInt()
     }

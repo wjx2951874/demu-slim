@@ -3,6 +3,7 @@ package com.handemu.slim.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -161,12 +162,27 @@ fun UpdateDialog(
                         )
                     }
                     if (error.isNotBlank()) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = error,
-                            fontSize = MiuixTheme.textStyles.body2.fontSize,
-                            color = MiuixTheme.colorScheme.error,
-                        )
+                        Spacer(Modifier.height(12.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSystemInDarkTheme()) Color(0xFF3B3117) else Color(0xFFFFF3D1))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = "这次没成功",
+                                fontSize = MiuixTheme.textStyles.body2.fontSize,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isSystemInDarkTheme()) Color(0xFFEAD9AB) else Color(0xFF5C4600),
+                            )
+                            Text(
+                                text = error,
+                                fontSize = MiuixTheme.textStyles.body2.fontSize,
+                                color = if (isSystemInDarkTheme()) Color(0xFFEAD9AB) else Color(0xFF5C4600),
+                                modifier = Modifier.padding(top = 3.dp),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(
