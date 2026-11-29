@@ -297,6 +297,13 @@ class SlimViewModel(private val context: Context) {
         }
     }
 
+    var slimDoneNotice by mutableStateOf("")
+        private set
+
+    fun clearSlimDone() {
+        slimDoneNotice = ""
+    }
+
     fun slim(scope: CoroutineScope) {
         if (busy) {
             log("· 上一轮还没结束，稍等一下", AMBER)
@@ -307,6 +314,8 @@ class SlimViewModel(private val context: Context) {
             return
         }
         busy = true
+        val beforeFiles = stats.pendingFiles
+        val beforeBytes = stats.pendingBytes
         log(
             "开始瘦身：${if (includeVideos) "视频 " else ""}${if (includePhotos) "照片 " else ""}｜" +
                 (if (minAgeDays <= 0) "时间不限" else "${minAgeDays} 天前"),
@@ -322,6 +331,17 @@ class SlimViewModel(private val context: Context) {
             withContext(Dispatchers.IO) { stats = GalleryOps.scan(context, minAgeDays) }
             busy = false
             log(if (ok) "● 瘦身流程结束（可点“还原”回滚）" else "✗ 瘦身失败", if (ok) GREEN else RED)
+            val movedFiles = (stats.pendingFiles - beforeFiles).coerceAtLeast(0)
+            val movedBytes = (stats.pendingBytes - beforeBytes).coerceAtLeast(0)
+            slimDoneNotice = if (!ok) {
+                "这次没有处理完，看下面的运行日志找原因；已经移走的文件可以先点还原放回去。"
+            } else if (movedFiles > 0) {
+                "已移走 $movedFiles 个文件，${mb(movedBytes)} 放进了暂存区。现在打开小米相册检查一遍：" +
+                    "条目还在、点开能播放、没有丢东西；确认没问题再继续瘦身或清空暂存区，有问题就点还原。"
+            } else {
+                "这次没有移走任何文件。可能是时间门槛内没有已同步的条目，或者这批还没备份到云端；" +
+                    "可以调整时间门槛或处理范围后再试。"
+            }
             Telemetry.event(
                 context, if (ok) "slim_done" else "slim_failed",
                 mapOf(

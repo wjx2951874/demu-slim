@@ -284,15 +284,23 @@ fun SlimApp(vm: SlimViewModel) {
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
-                                TextButton(
-                                    text = "还原（把文件放回原处）",
-                                    enabled = !vm.busy && vm.rootReady,
+                                Button(
                                     onClick = { pending = "restore" },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                TextButton(
-                                    text = "清空暂存区（彻底删除）",
                                     enabled = !vm.busy && vm.rootReady,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minWidth = 0.dp,
+                                    minHeight = 48.dp,
+                                    cornerRadius = 24.dp,
+                                    insideMargin = PaddingValues(0.dp),
+                                ) {
+                                    Text(
+                                        text = "还原（把文件放回原处）",
+                                        fontSize = 15.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                                Button(
                                     onClick = {
                                         if (vm.stats.pendingFiles <= 0) {
                                             hint = "暂存区现在是空的，没有可清空的文件。先做一次瘦身，再回来清空。"
@@ -300,8 +308,20 @@ fun SlimApp(vm: SlimViewModel) {
                                             pending = "purge"
                                         }
                                     },
+                                    enabled = !vm.busy && vm.rootReady,
                                     modifier = Modifier.fillMaxWidth(),
-                                )
+                                    minWidth = 0.dp,
+                                    minHeight = 48.dp,
+                                    cornerRadius = 24.dp,
+                                    insideMargin = PaddingValues(0.dp),
+                                ) {
+                                    Text(
+                                        text = "清空暂存区（彻底删除）",
+                                        fontSize = 15.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         }
                     }
@@ -411,6 +431,52 @@ fun SlimApp(vm: SlimViewModel) {
             onConfirm = { vm.purge(scope) },
         ) {
             DialogLine("将删除", "${vm.stats.pendingFiles} 个 · ${format(vm.stats.pendingBytes)}")
+        }
+
+        if (vm.slimDoneNotice.isNotEmpty()) {
+            WindowDialog(
+                show = true,
+                title = "瘦身完成，检查一下",
+                summary = vm.slimDoneNotice,
+                onDismissRequest = { vm.clearSlimDone() },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Button(
+                        onClick = { openGalleryApp(context) },
+                        modifier = Modifier.weight(1f),
+                        minWidth = 0.dp,
+                        minHeight = 46.dp,
+                        cornerRadius = 23.dp,
+                        insideMargin = PaddingValues(0.dp),
+                    ) {
+                        Text(
+                            text = "打开相册",
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    Button(
+                        onClick = { vm.clearSlimDone() },
+                        modifier = Modifier.weight(1f),
+                        minWidth = 0.dp,
+                        minHeight = 46.dp,
+                        cornerRadius = 23.dp,
+                        insideMargin = PaddingValues(0.dp),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Text(
+                            text = "知道了",
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
         }
 
         if (hint.isNotEmpty()) {
@@ -606,6 +672,23 @@ private fun openUrl(context: android.content.Context, url: String) {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
+}
+
+/** 直接拉起小米相册首页。 */
+private fun openGalleryApp(context: android.content.Context) {
+    val launch = android.content.Intent(android.content.Intent.ACTION_MAIN)
+        .addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+        .setPackage("com.miui.gallery")
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(launch) }
+        .onFailure {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("content://media"))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
 }
 
 /** 酷安直跳个人主页（uid 4112338），装不上就退网页。 */
