@@ -65,7 +65,7 @@ object Telemetry {
 
     fun isActivated(context: Context): Boolean = !coolapkName(context).isNullOrBlank()
 
-    fun deviceLabel(): String = "${Build.MANUFACTURER} ${Build.MODEL}"
+    fun deviceLabel(): String = DeviceInfo.marketingModel()
 
     fun androidLabel(): String = "${DeviceInfo.osName()}"
 
