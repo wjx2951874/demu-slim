@@ -385,7 +385,7 @@ fun ActivationScreen(
                 Text(
                     text = "共 ${AgreementText.sections.size} 节 · 上下滑动阅读全文",
                     fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onBackgroundVariant,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
                 AgreementText.sections.forEach { (heading, body) ->
