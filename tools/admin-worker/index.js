@@ -60,10 +60,10 @@ function render(app, names, rows) {
   const sessions = new Map();
   for (const r of rows) {
     const s = r.session || r.key.slice(3, 11);
-    const cur = sessions.get(s) || { session: s, first: r, last: r, count: 0, device: r.device, version: r.versionName, name: r.coolapkName || r.coolapkUid || "", androidId: r.androidId || "" };
+    const cur = sessions.get(s) || { session: s, first: r, last: r, count: 0, device: r.device, version: r.versionName, name: r.coolapkName || r.coolapkUid || "", androidId: r.androidId || "", model: r.model || "" };
     cur.count++;
     if (r.key < cur.first.key) cur.first = r;
-    if (r.key >= cur.last.key) { cur.last = r; cur.device = r.device || cur.device; cur.version = r.versionName || cur.version; cur.name = r.coolapkName || r.coolapkUid || cur.name; }
+    if (r.key >= cur.last.key) { cur.last = r; cur.device = r.device || cur.device; cur.version = r.versionName || cur.version; cur.name = r.coolapkName || r.coolapkUid || cur.name; cur.model = r.model || cur.model; }
     sessions.set(s, cur);
   }
   const list = [...sessions.values()].sort((a, b) => a.last.key < b.last.key ? 1 : -1);
@@ -74,7 +74,7 @@ function render(app, names, rows) {
   const events = {};
   for (const r of rows) { const e = r.event || "?"; events[e] = (events[e] || 0) + 1; }
   const evStr = Object.entries(events).sort((a, b) => b[1] - a[1]).map(([e, c]) => `${esc(EV_LABEL[e] || e)} <span class="muted">×${c}</span>`).join(" · ") || "—";
-  const sessRows = list.slice(0, 60).map(s => `<tr><td><b>${esc(fmtTs(s.last, s.last.key))}</b><div class="muted">${esc(s.device || "-")}</div></td>
+  const sessRows = list.slice(0, 60).map(s => `<tr><td><b>${esc(fmtTs(s.last, s.last.key))}</b><div class="muted">${esc(s.device || "-")}${s.model && !String(s.device || "").includes(s.model) ? " · " + esc(s.model) : ""}</div></td>
     <td>${esc(s.version || "-")}<div class="muted">${esc(s.name || "未填")}</div></td>
     <td>${esc(EV_LABEL[s.last.event] || s.last.event || "-")}<div class="muted">共 ${s.count} 条</div></td></tr>`).join("");
   const evRows = rows.slice(-60).reverse().map(r => `<tr><td class="muted">${esc(fmtTs(r, r.key))}</td><td>${esc(EV_LABEL[r.event] || r.event || "-")}</td>
