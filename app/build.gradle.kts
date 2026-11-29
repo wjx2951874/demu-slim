@@ -20,8 +20,8 @@ android {
         applicationId = "com.handemu.slim"
         minSdk = 31
         targetSdk = 37
-        versionCode = 44
-        versionName = "1.0.43"
+        versionCode = 45
+        versionName = "1.0.44"
     }
 
     signingConfigs {

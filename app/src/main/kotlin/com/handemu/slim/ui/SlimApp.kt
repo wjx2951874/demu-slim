@@ -101,7 +101,8 @@ fun SlimGate(vm: SlimViewModel) {
         val result = if (quick.state == FollowState.NOT_FOLLOWING) FanVerify.verify(id, fresh = true) else quick
         when (result.state) {
             FollowState.NOT_FOLLOWING -> {
-                notice = "你似乎已经不在作者的粉丝列表里了。可能是取消了关注，也可能改过昵称。重新关注 @翰德姆 后再核对一次。"
+                notice = "核对没有通过：可能已经取消关注，也可能改过昵称。取消关注会把账号移出名单，并可能被列入黑名单；" +
+                    "如果只是改了昵称，用新的酷安昵称或 UID 再核对一次。"
                 activated = false
                 Telemetry.event(context, "launch_check_revoked")
             }
