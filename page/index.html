@@ -6,7 +6,7 @@
 <title>Demu轻册</title>
 <meta name="theme-color" content="#eef3ff" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#0b0d11" media="(prefers-color-scheme:dark)">
-<meta name="description" content="把已经同步到云端的相册视频从本地移走，只保留索引，省下几十 G。">
+<meta name="description" content="照小米相册官方「优化储存空间」的思路：已备份云端、超过 30 天未使用的照片只留缩略图；本应用把同一思路用到视频和照片，时间门槛可调，省下几十 G。">
 <style>
   :root{
     --bg:#eef1f7;
@@ -117,7 +117,7 @@
     <div class="row"><div class="k">不用重下</div><div class="v">封面、时长、拍摄信息都还在，点开播放时自动从云端拉取。</div></div>
     <div class="row"><div class="k">能反悔</div><div class="v">文件不删，全部进 <code>/sdcard/DemuSlim/moved</code>，随时一键还原。</div></div>
     <div class="row"><div class="k">不误伤</div><div class="v">默认只处理 3 天前的媒体，刚拍的、正在编辑的完全不碰，视频和照片分开勾选。</div></div>
-    <div class="note">需要 root（KernelSU、Magisk、APatch 都行）。首次瘦身会先备份一份 <code>gallery-first.db</code>，出问题可以回滚。</div>
+    <div class="note">需要 Root 或临时 Root（KernelSU、Magisk、APatch 都行）。首次瘦身会先备份一份 <code>gallery-first.db</code>，出问题可以回滚。</div>
   </div>
 
   <div class="sec" id="logcard" hidden>
