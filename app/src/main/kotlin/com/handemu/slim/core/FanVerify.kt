@@ -45,7 +45,7 @@ object FanVerify {
                         val msg = runCatching { JSONObject(body).optString("message") }.getOrNull()
                         return@withContext VerifyResult(
                             FollowState.UNKNOWN,
-                            message = msg?.takeIf { it.isNotBlank() } ?: "10 分钟内最多校验两次，稍等一会儿再试",
+                            message = msg?.takeIf { it.isNotBlank() } ?: "校验太频繁了，按提示稍后再试",
                         )
                     }
                     200 -> Unit

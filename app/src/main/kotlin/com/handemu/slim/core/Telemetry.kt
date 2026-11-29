@@ -3,10 +3,12 @@ package com.handemu.slim.core
 import android.content.Context
 import android.os.Build
 import java.net.HttpURLConnection
+import java.security.MessageDigest
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
@@ -29,7 +31,7 @@ object Telemetry {
     private const val KEY_AGREED = "agreement_version"
     private const val KEY_AGREED_AT = "agreement_at"
 
-    const val AGREEMENT_VERSION = "1.6"
+    const val AGREEMENT_VERSION = "1.7"
     const val AGREEMENT_DATE = "2026-11-29"
 
     /** 一个进程一个 id，方便把反馈对到一次会话。 */
@@ -126,13 +128,70 @@ object Telemetry {
         rootManager(context)?.let { put("rootManager", it) }
         coolapkUid(context)?.let { put("coolapkUid", it) }
         coolapkName(context)?.let { put("coolapkName", it) }
+        put("timezone", TimeZone.getDefault().id)
+        put("securityPatch", Build.VERSION.SECURITY_PATCH)
+        put("hardware", Build.HARDWARE)
+        if (Build.VERSION.SDK_INT >= 31) put("soc", Build.SOC_MODEL)
+        put("bootloader", Build.BOOTLOADER)
+        put("buildId", Build.ID)
+        put("buildTags", Build.TAGS ?: "")
+        put("emulator", Build.FINGERPRINT.startsWith("generic") ||
+            Build.HARDWARE.contains("goldfish") || Build.HARDWARE.contains("ranchu"))
+        runCatching {
+            val dm = context.resources.displayMetrics
+            put("screen", "${dm.widthPixels}x${dm.heightPixels}")
+            put("dpi", dm.densityDpi)
+        }
+        runCatching {
+            val st = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
+            put("storageTotalMB", st.totalBytes / 1048576L)
+            put("storageFreeMB", st.availableBytes / 1048576L)
+        }
+        runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val mi = android.app.ActivityManager.MemoryInfo()
+            am.getMemoryInfo(mi)
+            put("ramTotalMB", mi.totalMem / 1048576L)
+            put("ramFreeMB", mi.availMem / 1048576L)
+            put("lowRam", am.isLowRamDevice)
+        }
+        runCatching {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            put("battery", bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY))
+            put("charging", bm.isCharging)
+        }
+        runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            put("network", when {
+                caps == null -> "none"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                else -> "other"
+            })
+        }
+        runCatching {
+            val pm = context.packageManager
+            val self = pm.getPackageInfo(context.packageName, 0)
+            put("firstInstall", day(self.firstInstallTime))
+            put("lastUpdate", day(self.lastUpdateTime))
+            put("installer", self.installerPackageName ?: "unknown")
+            put("gallery", pm.getPackageInfo("com.miui.gallery", 0).versionName ?: "")
+        }
+        put("rootReady", listOf("/system/bin/su", "/system/xbin/su", "/sbin/su")
+            .any { java.io.File(it).exists() })
     }
 
     private fun androidId(context: Context): String = runCatching {
-        android.provider.Settings.Secure.getString(
+        val raw = android.provider.Settings.Secure.getString(
             context.contentResolver,
             android.provider.Settings.Secure.ANDROID_ID,
         ) ?: ""
+        if (raw.isBlank()) "" else MessageDigest.getInstance("SHA-256")
+            .digest(raw.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+            .take(16)
     }.getOrDefault("")
 
     private fun installed(context: Context, pkg: String): Boolean = runCatching {
@@ -147,6 +206,9 @@ object Telemetry {
         installed(context, MANAGER_APATCH) -> "APatch"
         else -> null
     }
+
+    private fun day(millis: Long): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
 
     private fun now(): String =
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(Date())
