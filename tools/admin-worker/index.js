@@ -44,10 +44,12 @@ function ago(iso) {
 }
 function isSlim(app) { return app === "DemuLightAlbum" || app === "DemuSlim" || /slim|light/i.test(String(app || "")); }
 function activated(rec) { return !!(rec.coolapkName || rec.coolapkUid) || (rec.trail || []).some(t => t.event === "activate_ok" || t.event === "activate"); }
+function bucket(d) { return isSlim(d.app) ? "slim" : "ghost"; }
 function whoKey(d) {
-  if (d.coolapkName) return "n:" + d.coolapkName;
-  if (d.coolapkUid) return "u:" + d.coolapkUid;
-  return "d:" + d.id;
+  const b = bucket(d);
+  if (d.coolapkName) return b + "|n:" + d.coolapkName;
+  if (d.coolapkUid) return b + "|u:" + d.coolapkUid;
+  return b + "|d:" + d.id;
 }
 function slimTotals(rec) {
   const hits = (rec.trail || []).filter(t => t.event === "slim_done");
@@ -130,41 +132,71 @@ details{margin-top:8px}
 summary{color:var(--blue);font-size:13px;cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
 .note{font-size:12px;color:var(--sub);margin-top:8px}
-.dev{background:rgba(52,130,255,.05);border-radius:16px;padding:14px;margin-top:10px}`
+.dev{background:rgba(52,130,255,.05);border-radius:16px;padding:14px;margin-top:10px}
+.tag{font-size:10.5px;font-weight:600;padding:2px 6px;border-radius:7px;margin-left:2px;vertical-align:middle}
+.tag.slim{background:rgba(52,130,255,.14);color:var(--blue)}
+.tag.ghost{background:rgba(120,120,130,.16);color:var(--sub)}
+.none{color:var(--sub);font-style:italic}
+.raw{white-space:pre-wrap;word-break:break-all;font-size:11.5px;background:rgba(0,0,0,.04);border-radius:10px;padding:10px;margin:8px 0 0;max-height:320px;overflow:auto}
+h2.sec{font-size:16px;margin:22px 0 6px;font-weight:800}
+h4{font-size:12.5px;color:var(--sub);margin:12px 0 6px;font-weight:600}`
+}
+
+function appTag(d) {
+  return isSlim(d.app) ? '<span class="tag slim">Demu轻册</span>' : '<span class="tag ghost">Demu提权</span>';
+}
+
+function personCard(g) {
+  const d = g.main;
+  const title = g.name || d.market || d.device || d.model || d.id.replace("dev:", "");
+  const act = activated(d) || g.members.some(activated);
+  const last = (d.trail || [])[d.trail.length - 1];
+  return `<a class="card" href="?k=${encodeURIComponent(KEY)}&who=${encodeURIComponent(g.key)}">
+    <div class="row"><div><div class="name">${esc(title)} ${appTag(d)}</div>
+    <div class="meta">${esc(d.market || d.device || "")}${g.members.length > 1 ? " · " + g.members.length + " 台设备" : ""}${d.versionName ? " · v" + esc(d.versionName) : ""}</div></div>
+    <div class="badge ${act ? "ok" : "warn"}">${act ? "已激活" : "未激活"}</div></div>
+    <div class="meta">${esc(d.system || d.android || "")} · 共 ${g.events} 条 · 最近 ${esc(EV_LABEL[last && last.event] || (last && last.event) || "-")}</div>
+    <div class="meta">最后活跃 ${esc(fmtIso(g.lastSeen))}（${esc(ago(g.lastSeen))}）</div>
+  </a>`;
 }
 
 function renderList(who, tab) {
   const tabs = [["all", "全部"], ["slim", "Demu轻册"], ["ghost", "Demu提权"]].map(([k, label]) =>
     `<a class="tab${k === tab ? " on" : ""}" href="?k=${encodeURIComponent(KEY)}&tab=${k}">${label}</a>`).join("");
-  const cards = who.map(g => {
-    const d = g.main;
-    const title = g.name || d.market || d.device || d.model || d.id.replace("dev:", "");
-    const act = activated(d) || g.members.some(activated);
-    const last = (d.trail || [])[d.trail.length - 1];
-    return `<a class="card" href="?k=${encodeURIComponent(KEY)}&who=${encodeURIComponent(g.key)}">
-      <div class="row"><div><div class="name">${esc(title)}</div>
-      <div class="meta">${esc(d.market || d.device || "")}${g.members.length > 1 ? " · " + g.members.length + " 台设备" : ""} · ${d.versionName ? "v" + esc(d.versionName) : ""}</div></div>
-      <div class="badge ${act ? "ok" : "warn"}">${act ? "已激活" : "未激活"}</div></div>
-      <div class="meta">${esc(isSlim(d.app) ? "Demu轻册" : "Demu提权")} · ${esc(d.system || d.android || "")}</div>
-      <div class="meta">最后活跃 ${esc(fmtIso(g.lastSeen))}（${esc(ago(g.lastSeen))}）· 共 ${g.events} 条 · 最近 ${esc(EV_LABEL[last && last.event] || (last && last.event) || "-")}</div>
-    </a>`;
-  }).join("");
+  const slimList = who.filter(g => g.members.some(d => isSlim(d.app)));
+  const ghostList = who.filter(g => g.members.some(d => !isSlim(d.app)));
+  const section = (title, list, withTitle) => {
+    if (!list.length) return "";
+    return `${withTitle ? `<h2 class="sec">${title} · ${list.length} 人</h2>` : ""}${list.map(personCard).join("")}`;
+  };
+  let body = "";
+  if (tab === "slim") body = section("Demu轻册", slimList, false);
+  else if (tab === "ghost") body = section("Demu提权", ghostList, false);
+  else body = section("Demu轻册", slimList, true) + section("Demu提权", ghostList, true);
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Demu轻册 · 后台</title>
 <style>${baseStyle()}</style></head><body><div class="wrap">
 <h1>Demu轻册 · 后台</h1><div class="sub">设备档案直读 KV · 刷新即最新 · ${esc(fmtIso(new Date().toISOString()))}（北京时间）</div>
 <div class="tabs">${tabs}</div>
-${cards || '<div class="card"><div class="meta">这个分类下还没有记录</div></div>'}
-<div class="note">共 ${who.length} 人 / ${who.reduce((n, g) => n + g.members.length, 0)} 台设备。点任意一条看这个人的全部设备与操作时间线。</div>
+${body || '<div class="card"><div class="meta">这个分类下还没有记录</div></div>'}
+<div class="note">轻册 ${slimList.length} 人 / ${slimList.reduce((n, g) => n + g.members.length, 0)} 台设备 · 提权 ${ghostList.length} 人 / ${ghostList.reduce((n, g) => n + g.members.length, 0)} 台设备。点任意一条看这个人的全部设备与操作时间线。</div>
 </div></body></html>`;
 }
 
 function deviceBlock(d) {
-  const skip = new Set(["trail", "id", "firstSeen", "lastSeen", "events"]);
-  const kv = Object.keys(d).filter(k => !skip.has(k) && d[k] !== "" && d[k] !== null && d[k] !== undefined && typeof d[k] !== "object")
-    .map(k => `<div class="k">${esc(FIELD_LABEL[k] || k)}</div><div>${esc(d[k])}</div>`).join("");
+  const skip = new Set(["trail", "id"]);
+  const allKeys = Object.keys(d).filter(k => !skip.has(k));
+  const kv = allKeys.map(k => {
+    const v = d[k];
+    const text = v === "" || v === null || v === undefined ? '<span class="none">未上报</span>'
+      : typeof v === "object" ? esc(JSON.stringify(v)) : esc(v);
+    return `<div class="k">${esc(FIELD_LABEL[k] || k)}</div><div>${text}</div>`;
+  }).join("");
   const slim = slimTotals(d);
   const trail = (d.trail || []).slice().reverse();
+  const counts = {};
+  for (const t of trail) counts[t.event] = (counts[t.event] || 0) + 1;
+  const countStr = Object.entries(counts).sort((x, y) => y[1] - x[1]).map(([e, n]) => `${EV_LABEL[e] || e} ×${n}`).join(" · ") || "—";
   const li = (t) => {
     const x = t.extra || {};
     const parts = [];
@@ -179,15 +211,21 @@ function deviceBlock(d) {
       <div class="e">${esc(EV_LABEL[t.event] || t.event || "-")}</div>
       ${parts.length ? `<div class="x">${esc(parts.join(" · "))}</div>` : ""}</li>`;
   };
-  const first = trail.slice(0, 8).map(li).join("");
-  const rest = trail.slice(8).map(li).join("");
+  const days = {};
+  for (const t of trail) {
+    const day = fmtIso(t.at).slice(0, 10);
+    (days[day] = days[day] || []).push(t);
+  }
+  const groups = Object.entries(days).map(([day, items]) => `<h4>${esc(day)} · ${items.length} 条</h4><ul class="tl">${items.map(li).join("")}</ul>`).join("");
+  const raw = esc(JSON.stringify(d, null, 2));
   return `<div class="dev">
-    <h3>${esc(d.market || d.device || d.model || d.id)}</h3>
-    <div class="meta">${esc(d.system || d.android || "")}${d.rootReady || d.manager ? " · root " + esc(d.manager || "已检测") : ""}${d.versionName ? " · v" + esc(d.versionName) : ""}</div>
+    <div class="row"><h3>${esc(d.market || d.device || d.model || d.id)}</h3>${appTag(d)}</div>
+    <div class="meta">${esc(d.system || d.android || "")}${d.manager || d.rootReady ? " · root " + esc(d.manager || "已检测") : ""}${d.versionName ? " · v" + esc(d.versionName) : ""}${d.coolapkName || d.coolapkUid ? " · 酷安 " + esc(d.coolapkName || d.coolapkUid) : ""}</div>
     <div class="meta">首次 ${esc(fmtIso(d.firstSeen))} · 最后 ${esc(fmtIso(d.lastSeen))}（${esc(ago(d.lastSeen))}）· ${d.events || 0} 条 · 瘦身 ${slim.count} 次${slim.count ? `，${slim.files} 个 / ${slim.mb.toFixed(0)} MB` : ""}</div>
-    <details><summary>设备信息（${Object.keys(d).filter(k => !skip.has(k) && typeof d[k] !== "object" && d[k] !== "").length} 项）</summary><div class="kv">${kv}</div></details>
-    <details open><summary>操作时间线（${trail.length} 条）</summary><ul class="tl">${first || '<li><span class="dot"></span><div class="e">暂无记录</div></li>'}</ul>
-    ${rest ? `<details><summary>展开更早的 ${trail.length - 8} 条</summary><ul class="tl">${rest}</ul></details>` : ""}</details>
+    <details><summary>设备信息（${allKeys.length} 项，含未上报）</summary><div class="kv">${kv}</div></details>
+    <details><summary>原始上报数据（JSON）</summary><pre class="raw">${raw}</pre></details>
+    <details><summary>事件分布</summary><div class="meta">${esc(countStr)}</div></details>
+    <details open><summary>操作时间线（${trail.length} 条，按日期）</summary>${groups || '<div class="meta">暂无记录</div>'}</details>
   </div>`;
 }
 
@@ -198,7 +236,7 @@ function renderWho(g) {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>${esc(title)} · Demu轻册</title>
 <style>${baseStyle()}</style></head><body><div class="wrap">
 <h1>${esc(title)}</h1>
-<div class="sub">${g.members.some(activated) ? "已激活" : "未激活"} · ${g.members.length} 台设备 · 共 ${g.events} 条记录</div>
+<div class="sub">${g.key.startsWith("slim") ? "Demu轻册" : "Demu提权"} · ${g.members.some(activated) ? "已激活" : "未激活"} · ${g.members.length} 台设备 · 共 ${g.events} 条记录</div>
 <div class="card"><h2>概览</h2><div class="kv">
 <div class="k">首次出现</div><div>${esc(fmtIso(g.firstSeen))}</div>
 <div class="k">最后活跃</div><div>${esc(fmtIso(g.lastSeen))}（${esc(ago(g.lastSeen))}）</div>
