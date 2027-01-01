@@ -14,7 +14,8 @@ android {
     namespace = "com.handemu.slim"
     compileSdk {
         version = release(37) {
-        minorApiLevel = 2
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
