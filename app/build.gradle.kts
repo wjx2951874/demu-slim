@@ -22,7 +22,7 @@ android {
         applicationId = "com.handemu.slim"
         minSdk = 31
         targetSdk = 37
-        versionCode = 49
+        versionCode = 50
         versionName = "1.0.48"
     }
 
