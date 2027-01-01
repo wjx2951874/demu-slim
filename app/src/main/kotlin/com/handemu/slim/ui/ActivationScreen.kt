@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.handemu.slim.core.DemuLicense
 import com.handemu.slim.core.FanClaim
 import com.handemu.slim.core.Telemetry
 import kotlinx.coroutines.launch
@@ -406,12 +407,22 @@ fun ActivationScreen(
                                     message = ""
                                     verifying = true
                                     scope.launch {
-                                        val check = FanClaim.check(pending.code)
+                                        val check = FanClaim.check(
+                                            pending.code,
+                                            DemuLicense.deviceId(context),
+                                        )
                                         verifying = false
                                         if (check.verified) {
                                             val name = check.nickname ?: nickname.trim()
-                                            onReport("activate_ok", mapOf("name" to name))
-                                            onActivate(name, null)
+                                            val license = check.license
+                                            if (license.isNullOrBlank()) {
+                                                // 没拿到凭证就不能放行，否则下次启动还得再走一遍
+                                                message = "激活信息没能同步过来，再点一次验证试试。"
+                                            } else {
+                                                DemuLicense.store(context, license)
+                                                onReport("activate_ok", mapOf("name" to name))
+                                                onActivate(name, null)
+                                            }
                                         } else {
                                             message = check.message ?: "暂时核对不了，稍后再试。"
                                         }

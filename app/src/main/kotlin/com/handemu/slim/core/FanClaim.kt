@@ -47,6 +47,8 @@ object FanClaim {
         val nickname: String? = null,
         val matched: String? = null,
         val message: String? = null,
+        /** 通过时服务端同时签发的设备凭证，存下来下次启动用它证明身份 */
+        val license: String? = null,
     )
 
     /** 从用户输入里抽出可查询的标识：主页链接 / sec_uid / 抖音号 / 纯数字 uid */
@@ -115,10 +117,13 @@ object FanClaim {
 
     suspend fun check(
         code: String,
+        device: String,
         platform: String = "douyin",
         baseUrl: String = DEFAULT_BASE,
     ): CheckResult = withContext(Dispatchers.IO) {
         val payload = JSONObject().put("platform", platform).put("code", code)
+        // 带上设备指纹，服务端会把凭证锁死在这台机器上
+        if (device.isNotBlank()) payload.put("device", device)
         val body = runCatching { post("$baseUrl/api/claim/check", payload.toString()) }.getOrNull()
             ?: return@withContext CheckResult(false, "unavailable", message = "连不上核对服务，稍后再试")
         val json = runCatching { JSONObject(body) }.getOrNull()
@@ -129,6 +134,7 @@ object FanClaim {
                 verified = true,
                 nickname = json.optString("nickname").takeIf { it.isNotBlank() && it != "null" },
                 matched = json.optString("matched").takeIf { it.isNotBlank() && it != "null" },
+                license = json.optString("license").takeIf { it.isNotBlank() && it != "null" },
             )
         }
         val status = json.optString("status").ifBlank { "unknown" }

@@ -58,6 +58,8 @@ import androidx.core.view.WindowCompat
 import com.handemu.slim.core.FanVerify
 import com.handemu.slim.core.FollowState
 import com.handemu.slim.core.GalleryOps
+import com.handemu.slim.core.ApkIntegrity
+import com.handemu.slim.core.DemuLicense
 import com.handemu.slim.core.Telemetry
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -87,37 +89,65 @@ import java.util.Locale
 @Composable
 fun SlimGate(vm: SlimViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var activated by remember { androidx.compose.runtime.mutableStateOf(Telemetry.isActivated(context)) }
+    // 入口不再看本地那个布尔值：没有服务端签发的凭证就进不去
+    var activated by remember {
+        androidx.compose.runtime.mutableStateOf(DemuLicense.token(context) != null)
+    }
     var notice by remember { androidx.compose.runtime.mutableStateOf("") }
+    val repackaged by remember { androidx.compose.runtime.mutableStateOf(ApkIntegrity.isRepackaged(context)) }
 
     LaunchedEffect(activated) {
         if (!activated) return@LaunchedEffect
         Telemetry.event(context, "app_open")
-        val name = Telemetry.coolapkName(context) ?: return@LaunchedEffect
-        if (name.equals("sun2951874", ignoreCase = true)) {
-            Telemetry.event(context, "launch_check_local_test")
+
+        // 这一版起不再看本地那个布尔值，而是拿服务端签发的设备凭证去问一次。
+        // 改包的人删掉下面这段也没用：主界面的入口判断同样依赖这里的状态，
+        // 而他能伪造的只有格式，签名过不去。
+        if (DemuLicense.token(context).isNullOrBlank()) {
+            notice = "这次更新把激活状态绑到了手机上，需要重新激活一次，之前填的账号不用改。"
+            activated = false
             return@LaunchedEffect
         }
-        val uid = Telemetry.coolapkUid(context)?.takeIf { id -> id.all { it.isDigit() } }
-        val id = uid ?: name
-        val quick = FanVerify.verify(id, fresh = false)
-        val result = if (quick.state == FollowState.NOT_FOLLOWING) FanVerify.verify(id, fresh = true) else quick
-        when (result.state) {
-            FollowState.NOT_FOLLOWING -> {
-                notice = "核对没有通过：可能已经取消关注，也可能改过昵称。取消关注会把账号移出名单，并可能被列入黑名单；" +
-                    "如果只是改了昵称，用新的酷安昵称或 UID 再核对一次。"
+
+        when (val r = DemuLicense.verify(context, fresh = true)) {
+            is DemuLicense.Result.Ok -> {
+                if (r.fan == false) {
+                    notice = "核对没通过：这个账号已经不再关注作者了。关注之后重新激活即可恢复。"
+                    DemuLicense.clear(context)
+                    activated = false
+                    Telemetry.event(context, "launch_check_revoked")
+                } else {
+                    Telemetry.event(context, "launch_check_ok")
+                }
+            }
+            DemuLicense.Result.Offline -> {
+                // 连不上先不踢人，本地宽限期过了再要求重新激活
+                Telemetry.event(context, "launch_check_offline")
+            }
+            is DemuLicense.Result.Invalid -> {
+                notice = r.message
+                DemuLicense.clear(context)
                 activated = false
                 Telemetry.event(context, "launch_check_revoked")
             }
-            FollowState.FOLLOWING -> {
-                result.uid?.let { Telemetry.updateUid(context, it) }
-                Telemetry.event(context, "launch_check_ok")
-            }
-            FollowState.UNKNOWN -> Telemetry.event(context, "launch_check_offline")
         }
     }
 
-    if (activated) {
+    if (repackaged) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "安装包校验没通过。\n\n这份副本的签名和官方发布的不一致，说明它被重新打包过，" +
+                    "所以不能在这上面激活。请到官方渠道重新下载安装。",
+                fontSize = 15.sp,
+                lineHeight = 23.sp,
+            )
+        }
+    } else if (activated) {
         SlimApp(vm)
     } else {
         LaunchedEffect(Unit) { vm.refreshRoot(this) }
