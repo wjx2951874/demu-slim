@@ -376,9 +376,10 @@ fun ActivationScreen(
                                                         ?: "确认你是粉丝了，但没能生成验证，再点一次试试。"
                                                 } else {
                                                     claim = started
-                                                    message = "已经确认你关注了作者。接下来去下面那条视频" +
+                                                    message = "已经确认你关注了作者。现在去下面那条视频" +
                                                         "随便留一句话，说什么都行，发完回来点「我发好了」。" +
-                                                        "要在 " + (started.ttlSeconds / 60) + " 分钟内做完。"
+                                                        "注意顺序：先点这次、再去留言，倒过来不算；" +
+                                                        (started.ttlSeconds / 60) + " 分钟内有效。"
                                                     onReport(
                                                         "activate_fan_ok",
                                                         mapOf("name" to (result.nickname ?: key)),
