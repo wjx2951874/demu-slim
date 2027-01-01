@@ -71,6 +71,8 @@ android {
 }
 
 dependencies {
+    // 激活页共用库（demu-activation 仓库打出来的 AAR）
+    implementation(files("libs/demu-activation.aar"))
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.compose.foundation:foundation:1.12.1")

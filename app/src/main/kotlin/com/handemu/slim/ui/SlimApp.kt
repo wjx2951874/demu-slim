@@ -55,11 +55,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
-import com.handemu.slim.core.FanVerify
-import com.handemu.slim.core.FollowState
 import com.handemu.slim.core.GalleryOps
-import com.handemu.slim.core.ApkIntegrity
-import com.handemu.slim.core.DemuLicense
+import com.demu.activation.ApkIntegrity
+import com.demu.activation.DemuActivationScreen
+import com.demu.activation.DemuLicense
 import com.handemu.slim.core.Telemetry
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -94,7 +93,7 @@ fun SlimGate(vm: SlimViewModel) {
         androidx.compose.runtime.mutableStateOf(DemuLicense.token(context) != null)
     }
     var notice by remember { androidx.compose.runtime.mutableStateOf("") }
-    val repackaged by remember { androidx.compose.runtime.mutableStateOf(ApkIntegrity.isRepackaged(context)) }
+    val repackaged by remember { androidx.compose.runtime.mutableStateOf(ApkIntegrity.isRepackaged(context, "8094F5903A4E198BDDEF79A84636E7F371795CB6ECFF43C00EF9C3277DB71AD7")) }
 
     LaunchedEffect(activated) {
         if (!activated) return@LaunchedEffect
@@ -151,7 +150,7 @@ fun SlimGate(vm: SlimViewModel) {
         SlimApp(vm)
     } else {
         LaunchedEffect(Unit) { vm.refreshRoot(this) }
-        ActivationScreen(
+        DemuActivationScreen(
             device = vm.deviceModel.let { model ->
                 val code = Build.DEVICE
                 if (code.isNotBlank() && !model.contains(code, ignoreCase = true)) "$model · $code" else model
