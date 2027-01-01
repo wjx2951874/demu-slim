@@ -40,8 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.handemu.slim.core.FanVerify
-import com.handemu.slim.core.FollowState
+import com.handemu.slim.core.FanClaim
 import com.handemu.slim.core.Telemetry
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -83,6 +82,8 @@ fun ActivationScreen(
     var consent by remember { mutableStateOf(Telemetry.hasAgreed(context)) }
     var message by remember { mutableStateOf("") }
     var verifying by remember { mutableStateOf(false) }
+    // 第一步查过粉丝后会拿到一个 10 分钟有效的待验证标记，非空即进入第二步
+    var claim by remember { mutableStateOf<FanClaim.Started?>(null) }
     var showUidHelp by remember { mutableStateOf(false) }
     var showAgreement by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -185,13 +186,13 @@ fun ActivationScreen(
                             color = warnFg,
                         )
                         Text(
-                            text = "① 激活与您填写的酷安账号、这台设备绑定，仅限本人使用，不可转借、代激活或转卖。",
+                            text = "① 激活与您填写的抖音账号、这台设备绑定，仅限本人使用，不可转借、代激活或转卖。",
                             fontSize = 13.5.sp,
                             lineHeight = 19.sp,
                             color = warnFg,
                         )
                         Text(
-                            text = "② 请用本人的酷安账号激活。激活记录可以回溯到账号与设备，查实冒用后取消资格。",
+                            text = "② 请用本人的抖音账号激活。激活记录可以回溯到账号与设备，查实冒用后取消资格。",
                             fontSize = 13.5.sp,
                             lineHeight = 19.sp,
                             color = warnFg,
@@ -214,7 +215,7 @@ fun ActivationScreen(
                         Column(Modifier.weight(1f)) {
                             Text("翰德姆", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                             Text(
-                                "酷安 UID 4112338 · 关注之后才能通过校验",
+                                "抖音号 sport7374 · 关注之后才能通过校验",
                                 fontSize = 12.5.sp,
                                 color = MiuixTheme.colorScheme.onBackgroundVariant,
                             )
@@ -224,7 +225,7 @@ fun ActivationScreen(
                             text = "去关注",
                             onClick = {
                                 onReport("open_profile", emptyMap())
-                                uriHandler.openUri(Telemetry.COOLAPK_PROFILE)
+                                uriHandler.openUri("snssdk1128://user/profile/2876799871883224")
                             },
                             minWidth = 72.dp,
                             minHeight = 32.dp,
@@ -234,18 +235,18 @@ fun ActivationScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("您的酷安昵称或 UID")
+                SectionLabel("你的抖音号或主页链接")
                 TextField(
                     value = nickname,
                     onValueChange = { nickname = it.trimStart().take(24) },
                     modifier = Modifier.fillMaxWidth(),
-                    label = "推荐填 UID",
+                    label = "抖音号或主页链接",
                     useLabelAsPlaceholder = true,
                     singleLine = true,
                 )
                 Text(
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                    text = "10 分钟内最多校验 5 次、1 小时 10 次、一天 20 次，超限请按提示等待后再试。提交前请确认酷安昵称或 UID 填写无误。",
+                    text = "填抖音号（如 sport7374）或直接粘贴主页链接都可以。核对通过后，需要你在作者的作品下留一句话来确认是本人在操作，10 分钟内有效。",
                     fontSize = 12.5.sp,
                     color = MiuixTheme.colorScheme.onBackgroundVariant,
                 )
@@ -253,7 +254,7 @@ fun ActivationScreen(
                     modifier = Modifier
                         .padding(start = 4.dp, top = 10.dp)
                         .clickable { showUidHelp = !showUidHelp },
-                    text = if (showUidHelp) "怎么找 UID？（点这里收起）" else "不知道 UID 在哪？点这里",
+                    text = if (showUidHelp) "怎么找抖音号？（点这里收起）" else "不知道抖音号在哪看？点这里",
                     fontSize = 13.sp,
                     color = MiuixTheme.colorScheme.primary,
                 )
@@ -262,11 +263,11 @@ fun ActivationScreen(
                         modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text("1. 打开酷安，点右下角「我的」。", fontSize = 12.5.sp)
-                        Text("2. 点自己的头像，进个人主页。", fontSize = 12.5.sp)
-                        Text("3. 右上角「···」→「关于」或「资料」，里面写着 UID，7~8 位数字。", fontSize = 12.5.sp)
+                        Text("1. 如果记得抖音号，直接填，就在你主页昵称下面。", fontSize = 12.5.sp)
+                        Text("2. 不记得的话：抖音「我」→ 右上角头像 → 主页，昵称下面那行就是。", fontSize = 12.5.sp)
+                        Text("3. 或者点「分享主页 → 复制链接」，把整条链接粘进来也行。", fontSize = 12.5.sp)
                         Text(
-                            "另一种：分享自己的主页，链接 /u/ 后面那串数字就是 UID。",
+                            "注意：填的必须是你自己的号，我们会核对这个号是不是关注了作者。",
                             fontSize = 12.5.sp,
                             color = MiuixTheme.colorScheme.onBackgroundVariant,
                         )
@@ -353,48 +354,80 @@ fun ActivationScreen(
                         colors = ButtonDefaults.buttonColorsPrimary(),
                         onClick = {
                             if (verifying) return@Button
+                            val pending = claim
                             when {
-                                nickname.trim().isEmpty() -> message = "酷安昵称或 UID 不能为空。"
+                                nickname.trim().isEmpty() -> message = "抖音号或主页链接不能为空。"
                                 !consent -> message = "请先阅读并同意《用户协议与隐私政策》。"
-                                else -> {
+                                pending == null -> {
+                                    // ---- 第一步：确认是不是粉丝，是才发放待验证标记 ----
                                     message = ""
-                                    val key = nickname.trim()
-                                    if (key.equals("sun2951874", ignoreCase = true)) {
-                                        // 本地测试通道：不查询关注名单，直接放行
-                                        onReport("activate_ok", mapOf("name" to key, "uid" to "", "via" to "local_test"))
-                                        onActivate(key, null)
-                                    } else {
-                                        verifying = true
-                                        onReport("activate_try", mapOf("key" to if (key.all { it.isDigit() }) "uid" else "name"))
-                                        scope.launch {
-                                            val result = FanVerify.verify(key, fresh = true)
-                                            verifying = false
-                                            when (result.state) {
-                                                FollowState.FOLLOWING -> {
-                                                    val resolved = result.name ?: key
+                                    val key = FanClaim.extract(nickname)
+                                    verifying = true
+                                    onReport("activate_try", mapOf("key" to key))
+                                    scope.launch {
+                                        val result = FanClaim.verify(key)
+                                        when (result.state) {
+                                            FanClaim.State.FAN -> {
+                                                val outcome = FanClaim.start(key)
+                                                val started = outcome.started
+                                                verifying = false
+                                                if (started == null) {
+                                                    message = outcome.message
+                                                        ?: "确认你是粉丝了，但没能生成验证，再点一次试试。"
+                                                } else {
+                                                    claim = started
+                                                    message = "已经确认你关注了作者。接下来去下面那条视频" +
+                                                        "随便留一句话，说什么都行，发完回来点「我发好了」。" +
+                                                        "要在 " + (started.ttlSeconds / 60) + " 分钟内做完。"
                                                     onReport(
-                                                        "activate_ok",
-                                                        mapOf("name" to resolved, "uid" to (result.uid ?: "")),
+                                                        "activate_fan_ok",
+                                                        mapOf("name" to (result.nickname ?: key)),
                                                     )
-                                                    onActivate(resolved, result.uid)
-                                                }
-                                                FollowState.NOT_FOLLOWING -> {
-                                                    onReport("activate_denied", mapOf("key" to key))
-                                                    message = "关注列表里暂时没有「$key」。刚关注可能要等十几秒，再点一次；" +
-                                                        "如果还是没有，确认一下填的酷安昵称或 UID 有没有打错。"
-                                                }
-                                                FollowState.UNKNOWN -> {
-                                                    onReport("activate_offline", emptyMap())
-                                                    message = result.message ?: "暂时核对不了，检查网络后重试。"
                                                 }
                                             }
+                                            FanClaim.State.NOT_FAN -> {
+                                                verifying = false
+                                                onReport("activate_denied", mapOf("key" to key))
+                                                message = "没查到「" + key + "」关注了作者。先去关注，" +
+                                                    "刚关注可能要等十几秒再试一次；" +
+                                                    "如果还不行，检查一下填的抖音号或主页链接有没有错。"
+                                            }
+                                            FanClaim.State.UNKNOWN -> {
+                                                verifying = false
+                                                onReport("activate_offline", emptyMap())
+                                                message = result.message ?: "暂时核对不了，检查网络后重试。"
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    // ---- 第二步：核验他在评论区留下的新留言 ----
+                                    message = ""
+                                    verifying = true
+                                    scope.launch {
+                                        val check = FanClaim.check(pending.code)
+                                        verifying = false
+                                        if (check.verified) {
+                                            val name = check.nickname ?: nickname.trim()
+                                            onReport("activate_ok", mapOf("name" to name))
+                                            onActivate(name, null)
+                                        } else {
+                                            message = check.message ?: "暂时核对不了，稍后再试。"
                                         }
                                     }
                                 }
                             }
                         },
                     ) {
-                        Text(text = if (verifying) "正在核对粉丝列表…" else "激活并进入", fontSize = 16.sp)
+                        Text(
+                            text = when {
+                                verifying && claim == null -> "正在确认粉丝关系…"
+                                verifying -> "正在核对你的留言…"
+                                claim != null -> "我发好了，验证"
+                                else -> "激活并进入"
+                            },
+                            fontSize = 16.sp,
+                        )
                     }
                 }
             }
