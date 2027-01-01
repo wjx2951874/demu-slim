@@ -13,7 +13,8 @@ private val keystoreProperties = Properties().apply {
 android {
     namespace = "com.handemu.slim"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+        minorApiLevel = 2
     }
 
     defaultConfig {
@@ -74,7 +75,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:1.12.1")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.4")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc02")
 }
