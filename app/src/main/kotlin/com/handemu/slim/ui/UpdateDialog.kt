@@ -40,7 +40,7 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 发现新版本：贴底卡片，右上角关闭，底部「以后再说 / 立即下载」。 */
@@ -115,7 +115,7 @@ fun UpdateDialog(
                                 .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.Close,
+                                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Close),
                                 contentDescription = "关闭",
                                 tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp),

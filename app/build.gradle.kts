@@ -22,7 +22,7 @@ android {
         applicationId = "com.handemu.slim"
         minSdk = 31
         targetSdk = 37
-        versionCode = 50
+        versionCode = 51
         versionName = "1.0.48"
     }
 
@@ -78,7 +78,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:1.12.1")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.5-rc02")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc02")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc08")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc08")
 }
